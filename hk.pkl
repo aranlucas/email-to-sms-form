@@ -1,0 +1,40 @@
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    timeout = "9s"
+    steps {
+      ["trailing-whitespace"] = (Builtins.trailing_whitespace) { glob = "*.php" }
+      ["final-newline"] = (Builtins.newlines) { glob = "*.php" }
+      ["php-lint"] {
+        glob = "*.php"
+        depends = List("trailing-whitespace", "final-newline")
+        check = #"printf '%s\0' {{files}} | xargs -0 -n 1 php -l"#
+      }
+    }
+  }
+
+  ["pre-push"] {
+    timeout = "9s"
+    steps {
+      ["platform"] {
+        check = "composer check-platform-reqs --lock"
+      }
+      ["install"] {
+        depends = "platform"
+        check = "composer install --no-interaction --prefer-dist --no-progress --no-scripts --no-plugins"
+      }
+      ["validate"] {
+        depends = "install"
+        check = "composer validate --strict"
+      }
+      ["check"] {
+        depends = "install"
+        check = "composer check"
+      }
+    }
+  }
+}

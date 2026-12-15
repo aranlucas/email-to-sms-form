@@ -1,0 +1,30 @@
+{
+    "name": "aranlucas/reminder",
+    "description": "A small PHP reminder form using SMTP messaging gateways",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": "~8.2.35 || ~8.3.36 || ~8.4.27 || ^8.5.12",
+        "ext-filter": "*",
+        "ext-openssl": "*",
+        "ext-session": "*",
+        "phpmailer/phpmailer": "^7.1.1"
+    },
+    "config": {
+        "allow-plugins": false,
+        "sort-packages": true
+    },
+    "scripts": {
+        "lint": "printf '%s\\0' index.php smtpgmail.php src/*.php tests/*.php | xargs -0 -n 1 \"$PHP_BINARY\" -l",
+        "test": [
+            "@php tests/delivery.php",
+            "@php tests/transport.php",
+            "@php tests/http.php"
+        ],
+        "check": [
+            "@lint",
+            "@test"
+        ],
+        "dev": "portless run --name reminder --app-port 8000 php -S 127.0.0.1:8000"
+    }
+}
