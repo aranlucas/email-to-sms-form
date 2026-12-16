@@ -32,7 +32,7 @@ final class PhpMailerTransport implements ReminderTransport
         $mail->Timeout = 10;
         $mail->Username = $username;
         $mail->Password = $password;
-        $mail->setFrom($from, 'Reminder');
+        $mail->setFrom($from, 'Email to SMS');
         return new self($mail);
     }
 

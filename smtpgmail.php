@@ -34,13 +34,13 @@ header('Cache-Control: no-store');
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><?= $heading ?> · Reminder</title>
+  <title><?= $heading ?> · Email to SMS</title>
   <link href="css/bootstrap.min.css" rel="stylesheet">
   <link href="css/reminder.css" rel="stylesheet">
 </head>
 <body>
   <header class="app-header">
-    <div class="page-width"><a class="app-name" href="./"><img src="assets/icon.svg" alt="" width="32" height="32">Reminder</a></div>
+    <div class="page-width"><a class="app-name" href="./"><img src="assets/icon.svg" alt="" width="32" height="32">Email to SMS</a></div>
   </header>
   <main class="page-width result-layout">
     <h1><?= $heading ?></h1>
