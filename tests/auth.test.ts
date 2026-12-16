@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
 import { createApp } from "../app.ts";
 
-const origin = "https://form.test";
+const origin = "https://email-to-sms-form.localhost";
 const issuer = "https://auth.aranlucas.workers.dev/api/auth";
 const config = {
   BETTER_AUTH_URL: origin,
@@ -18,6 +18,9 @@ const other = await generateKeyPair("RS256");
 for (const scenario of [
   "allowed",
   "other subject",
+  "no email",
+  "userinfo mismatch",
+  "userinfo unavailable",
   "wrong issuer",
   "wrong audience",
   "expired",
@@ -32,60 +35,79 @@ for (const scenario of [
   test(scenario, async (t) => {
     const db = new DatabaseSync(":memory:");
     t.after(() => db.close());
+    const subject = scenario === "other subject" ? "other" : "sender";
+    const allowed = scenario === "allowed" || scenario === "no email";
     let nonce = "",
       calls = 0,
       userInfoCalls = 0;
     const alg = scenario === "RS384" ? "RS384" : "RS256";
     const pair = alg === "RS384" ? await generateKeyPair(alg) : keys;
-    t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
-      const url = String(input instanceof Request ? input.url : input);
-      if (url === issuer + "/.well-known/openid-configuration")
-        return Response.json({
-          issuer: scenario === "discovery issuer" ? origin : issuer,
-          authorization_endpoint: issuer + "/authorize",
-          token_endpoint: issuer + "/token",
-          jwks_uri: issuer + "/jwks",
-          userinfo_endpoint: issuer + "/userinfo",
-          id_token_signing_alg_values_supported: [alg],
-        });
-      if (url === issuer + "/jwks")
-        return Response.json({
-          keys: [{ ...(await exportJWK(pair.publicKey)), alg, kid: "key" }],
-        });
-      if (url === issuer + "/userinfo") {
-        userInfoCalls++;
-        return Response.json({
-          sub: "sender",
-          email: "sender@example.test",
-          name: "Fixture",
-        });
-      }
-      if (url !== issuer + "/token") throw Error("Unexpected request");
-      const token = await new SignJWT({
-        nonce: scenario === "nonce mismatch" ? "different" : nonce,
-        email: "sender@example.test",
-        email_verified: true,
-        name: "Fixture",
-      })
-        .setProtectedHeader({ alg, kid: "key" })
-        .setSubject(scenario === "other subject" ? "other" : "sender")
-        .setIssuer(scenario === "wrong issuer" ? origin : issuer)
-        .setAudience(scenario === "wrong audience" ? "other" : "fixture")
-        .setIssuedAt()
-        .setExpirationTime(scenario === "expired" ? 1 : "5m")
-        .sign(
-          scenario === "bad signature" ? other.privateKey : pair.privateKey,
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const req = new Request(input, init);
+        const url = req.url;
+        if (url === issuer + "/.well-known/openid-configuration")
+          return Response.json({
+            issuer: scenario === "discovery issuer" ? origin : issuer,
+            authorization_endpoint: issuer + "/oauth2/authorize",
+            token_endpoint: issuer + "/oauth2/token",
+            jwks_uri: issuer + "/jwks",
+            userinfo_endpoint: issuer + "/oauth2/userinfo",
+            id_token_signing_alg_values_supported: [alg],
+          });
+        if (url === issuer + "/jwks")
+          return Response.json({
+            keys: [{ ...(await exportJWK(pair.publicKey)), alg, kid: "key" }],
+          });
+        if (url === issuer + "/oauth2/userinfo") {
+          userInfoCalls++;
+          if (req.headers.get("authorization") !== "Bearer fake")
+            return new Response(null, { status: 401 });
+          if (scenario === "userinfo unavailable")
+            return new Response(null, { status: 503 });
+          return Response.json({
+            sub: scenario === "userinfo mismatch" ? "other" : subject,
+            email: scenario === "no email" ? undefined : "sender@example.test",
+            email_verified: true,
+            name: "Fixture",
+          });
+        }
+        if (url !== issuer + "/oauth2/token") throw Error("Unexpected request");
+        const body = new URLSearchParams(await req.text());
+        const basic = btoa(
+          config.BETTER_AUTH_CLIENT_ID + ":" + config.BETTER_AUTH_CLIENT_SECRET,
         );
-      return Response.json({
-        scope:
-          scenario === "missing scope"
-            ? "profile email"
-            : "openid profile email",
-        access_token: "fake",
-        token_type: "Bearer",
-        id_token: scenario === "missing token" ? undefined : token,
-      });
-    });
+        if (
+          req.headers.get("authorization") !== "Basic " + basic ||
+          body.has("client_secret") ||
+          body.has("client_id")
+        )
+          return Response.json({ error: "invalid_client" }, { status: 401 });
+        const token = await new SignJWT({
+          nonce: scenario === "nonce mismatch" ? "different" : nonce,
+        })
+          .setProtectedHeader({ alg, kid: "key" })
+          .setSubject(subject)
+          .setIssuer(scenario === "wrong issuer" ? origin : issuer)
+          .setAudience(scenario === "wrong audience" ? "other" : "fixture")
+          .setIssuedAt()
+          .setExpirationTime(scenario === "expired" ? 1 : "5m")
+          .sign(
+            scenario === "bad signature" ? other.privateKey : pair.privateKey,
+          );
+        return Response.json({
+          scope:
+            scenario === "missing scope"
+              ? "profile email"
+              : "openid profile email",
+          access_token: "fake",
+          token_type: "Bearer",
+          id_token: scenario === "missing token" ? undefined : token,
+        });
+      },
+    );
     const init = () =>
       createApp(
         {
@@ -154,14 +176,28 @@ for (const scenario of [
     );
     assert.equal(
       (await send()).status,
-      scenario === "allowed" ? 200 : scenario === "other subject" ? 403 : 401,
+      allowed ? 200 : scenario === "other subject" ? 403 : 401,
     );
     assert.equal(
       (await request("/index.php")).status,
-      scenario === "allowed" ? 200 : scenario === "other subject" ? 403 : 401,
+      allowed ? 200 : scenario === "other subject" ? 403 : 401,
     );
-    assert.equal(userInfoCalls, 0);
-    assert.equal(calls, scenario === "allowed" ? 2 : 0);
+    const needsProfile =
+      allowed ||
+      scenario === "other subject" ||
+      scenario.startsWith("userinfo");
+    assert.equal(userInfoCalls, needsProfile ? 1 : 0);
+    if (allowed) {
+      const user = db.prepare("SELECT email, name FROM user").get();
+      assert.equal(user?.name, "Fixture");
+      assert.equal(
+        user?.email,
+        scenario === "no email"
+          ? "sender@users.sidequest.invalid"
+          : "sender@example.test",
+      );
+    }
+    assert.equal(calls, allowed ? 2 : 0);
     await request("/logout", "POST");
     assert.equal((await send()).status, 401);
   });

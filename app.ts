@@ -40,7 +40,7 @@ export async function createApp(
             providerId,
             clientId: required("BETTER_AUTH_CLIENT_ID"),
             clientSecret: required("BETTER_AUTH_CLIENT_SECRET"),
-            tokenEndpointAuth: { method: "client_secret_post" },
+            authentication: "basic",
             discoveryUrl: issuer + "/.well-known/openid-configuration",
             pkce: true,
             scopes: ["openid", "profile", "email"],
@@ -49,22 +49,36 @@ export async function createApp(
             async getUserInfo(tokens) {
               // genericOAuth checks signature, audience, expiry and nonce before this hook
               // for ID tokens, but also calls the hook on access-token-only responses.
-              if (!tokens.idToken || !tokens.scopes?.includes("openid"))
-                return null;
-              const { sub, email, name, exp } = decodeJwt(tokens.idToken);
               if (
-                !sub ||
-                typeof sub !== "string" ||
-                typeof email !== "string" ||
-                typeof exp !== "number"
+                !tokens.idToken ||
+                !tokens.accessToken ||
+                !tokens.scopes?.includes("openid")
               )
                 return null;
+              const { sub, exp } = decodeJwt(tokens.idToken);
+              if (!sub || typeof sub !== "string" || typeof exp !== "number")
+                return null;
+
+              const response = await fetch(issuer + "/oauth2/userinfo", {
+                headers: { Authorization: "Bearer " + tokens.accessToken },
+                redirect: "error",
+                signal: AbortSignal.timeout(5000),
+              });
+              if (!response.ok) return null;
+              const profile = await response.json();
+              if (profile?.sub !== sub) return null;
+              const email =
+                typeof profile.email === "string" ? profile.email.trim() : "";
               return {
                 id: sub,
                 sub,
-                email,
-                name: typeof name === "string" ? name : sub,
-                emailVerified: false,
+                email: email || sub + "@users.sidequest.invalid",
+                emailVerified: !!email && profile.email_verified === true,
+                name: typeof profile.name === "string" ? profile.name : sub,
+                image:
+                  typeof profile.picture === "string"
+                    ? profile.picture
+                    : undefined,
               };
             },
           },
@@ -98,10 +112,10 @@ export async function createApp(
     if (path === "/api/auth/callback/sidequest" && req.method === "GET")
       return auth.handler(req);
     if (path === "/api/auth/error" && req.method === "GET")
-      return new Response(
-        'Sign-in failed. <a href="/">Return to sign-in</a>',
-        { status: 401, headers: { "content-type": "text/html; charset=utf-8" } },
-      );
+      return new Response('Sign-in failed. <a href="/">Return to sign-in</a>', {
+        status: 401,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
     if (post && (path === "/login" || path === "/logout")) {
       const headers = req.headers;
       const response =

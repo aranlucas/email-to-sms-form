@@ -15,7 +15,7 @@ npm ci --ignore-scripts
 
 An operator must provision each sender in [shared Auth](https://auth.aranlucas.workers.dev/account/operator). There is no public sign-up. For a new sender, the operator runs `pnpm run create-user "<email>" "<display name>"` from the shared Auth repository with its remote D1 credentials, without admin privileges. Save the generated password securely. Use the shared user ID (`sub`) for access.
 
-In **Create client**, register a confidential web client named **Email to SMS (local)** with authorization code, PKCE, token authentication `client_secret_post`, scopes `openid profile email`, and exactly this redirect URI:
+In **Create client**, register a confidential web client named **Email to SMS (local)** with only the `authorization_code` grant, PKCE, HTTP Basic (`client_secret_basic`), scopes `openid profile email`, and exactly this redirect URI:
 
 ```text
 https://email-to-sms-form.localhost/api/auth/callback/sidequest
@@ -30,7 +30,7 @@ Configure the Node process with:
 - `BETTER_AUTH_SECRET`, a unique random secret (generate with `openssl rand -hex 32`)
 - `REMINDER_SENDER_SUBS`, a comma-separated list of permitted shared user IDs. Restart after edits. An empty list prevents startup.
 
-Run `composer dev` from the project root. Node binds to loopback on port 8000. Only proxy to Node, never serve the project directory or PHP directly. Leave `REMINDER_AUTHORIZED` unset. Node sets it only for an authorized CGI subprocess. Keep the writable SQLite session file (`sessions.sqlite`, initialized at startup) private and persistent. The app checks the Sidequest account for each form and submission. Sign-in requires shared Auth discovery at startup and a verified RS256 ID token.
+Run `composer dev` from the project root. Node binds to loopback on port 8000. Only proxy to Node, never serve the project directory or PHP directly. Leave `REMINDER_AUTHORIZED` unset. Node sets it only for an authorized CGI subprocess. Keep the writable SQLite session file (`sessions.sqlite`, initialized at startup) private and persistent. The app checks the Sidequest account for each form and submission. Sign-in requires shared Auth discovery at startup and a verified RS256 ID token. The gateway uses the access token to fetch UserInfo only after ID-token verification. The subjects must match. If UserInfo omits email, the local profile uses `<sub>@users.sidequest.invalid`. Only the subject determines access.
 
 Before sending, configure these additional variables in the Node process for the PHP transport:
 
