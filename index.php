@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+if (getenv('REMINDER_AUTHORIZED') !== '1') {
+    http_response_code(403);
+    exit('Sign in through the application.');
+}
+
 require_once __DIR__ . '/src/ReminderForm.php';
 
 $submission = ReminderForm::issueToken();
@@ -27,6 +32,7 @@ header('Cache-Control: no-store');
       <section class="introduction" aria-labelledby="page-title">
         <h1 id="page-title">Send a text message</h1>
         <p>Send a reminder to a North American phone number through the configured messaging gateways.</p>
+        <form action="/logout" method="post"><button type="submit">Sign out</button></form>
       </section>
       <form id="message-form" action="smtpgmail.php" method="post" aria-labelledby="page-title">
         <input type="hidden" name="submission" value="<?= $submission ?>">

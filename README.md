@@ -4,13 +4,35 @@ A PHP form that sends messages immediately through email-to-SMS gateways; it doe
 
 ## Local setup
 
-Use Composer and a PHP version satisfying the patch-level requirements in [composer.json](composer.json), with the filter, OpenSSL and session extensions. Install the locked dependencies:
+Install Node.js 24.14+ and put both `php` and `php-cgi` on PATH. Use Composer and a PHP version satisfying the patch-level requirements in [composer.json](composer.json), with the filter, OpenSSL and session extensions. Install the locked dependencies:
 
 ```sh
 composer install --no-interaction --no-scripts --no-plugins
+npm ci --ignore-scripts
 ```
 
-Before sending, configure these environment variables in the PHP server's environment:
+### Sender access
+
+An operator must provision each sender in [shared Auth](https://auth.aranlucas.workers.dev/account/operator). There is no public sign-up. For a new sender, the operator runs `pnpm run create-user "<email>" "<display name>"` from the shared Auth repository with its remote D1 credentials, without admin privileges. Save the generated password securely. Use the shared user ID (`sub`) for access.
+
+In **Create client**, register a confidential web client named **Email to SMS (local)** with authorization code, PKCE, token authentication `client_secret_post`, scopes `openid profile email`, and exactly this redirect URI:
+
+```text
+https://email-to-sms-form.localhost/api/auth/callback/sidequest
+```
+
+Logout clears only the app session. Leave post-logout URLs empty. There is no hosted environment yet. For each future HTTPS origin create a separate client with that origin plus `/api/auth/callback/sidequest`.
+
+Configure the Node process with:
+
+- `BETTER_AUTH_URL` set to `https://email-to-sms-form.localhost` locally (no trailing slash)
+- `BETTER_AUTH_CLIENT_ID` and `BETTER_AUTH_CLIENT_SECRET` from that client
+- `BETTER_AUTH_SECRET`, a unique random secret (generate with `openssl rand -hex 32`)
+- `REMINDER_SENDER_SUBS`, a comma-separated list of permitted shared user IDs. Restart after edits. An empty list prevents startup.
+
+Run `composer dev` from the project root. Node binds to loopback on port 8000. Only proxy to Node, never serve the project directory or PHP directly. Leave `REMINDER_AUTHORIZED` unset. Node sets it only for an authorized CGI subprocess. Keep the writable SQLite session file (`sessions.sqlite`, initialized at startup) private and persistent. The app checks the Sidequest account for each form and submission. Sign-in requires shared Auth discovery at startup and a verified RS256 ID token.
+
+Before sending, configure these additional variables in the Node process for the PHP transport:
 
 - `REMINDER_SMTP_USERNAME`: Gmail SMTP username
 - `REMINDER_SMTP_PASSWORD`: the account's SMTP credential
@@ -32,17 +54,18 @@ The last 20 outstanding forms per session stay valid until session expiry. Use a
 
 HTTP results omit recipient lists, message contents and SMTP diagnostics.
 
-Before any public deployment, review access control/rate limiting and carrier availability. The application has no authentication.
+Before any public deployment, review the sender list, rate limiting and carrier availability.
 
 ## Offline checks
 
 ```sh
+npm run check
 composer check-platform-reqs --lock
 composer validate --strict
 composer check
 ```
 
-The tests use fake delivery outcomes and an in-memory SMTP adapter, and unset SMTP configuration for entrypoint checks. They require the installed dependencies but no credentials, and do not contact SMTP servers or send notifications.
+The Node tests mock OIDC discovery, token exchange and signing keys. The PHP tests use fake delivery outcomes and an in-memory SMTP adapter, and unset SMTP configuration for entrypoint checks. They require the installed dependencies but no credentials, and do not contact SMTP servers or send notifications.
 
 Run `composer audit --locked` separately when network access is available; it queries the advisory service and is not an offline check.
 

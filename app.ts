@@ -1,0 +1,152 @@
+import { betterAuth } from "better-auth";
+import { genericOAuth } from "better-auth/plugins";
+import { getMigrations } from "better-auth/db/migration";
+import { decodeJwt } from "jose";
+import type { DatabaseSync } from "node:sqlite";
+
+const issuer = "https://auth.aranlucas.workers.dev/api/auth";
+const providerId = "sidequest";
+
+export async function createApp(
+  env: NodeJS.ProcessEnv,
+  db: DatabaseSync,
+  php: (req: Request) => Promise<Response>,
+) {
+  function required(key: string) {
+    const value = env[key]?.trim();
+    if (!value) throw Error("Missing " + key);
+    return value;
+  }
+  const baseURL = required("BETTER_AUTH_URL");
+  if (new URL(baseURL).origin !== baseURL || !baseURL.startsWith("https://"))
+    throw Error("BETTER_AUTH_URL must be an HTTPS origin");
+  const allowed = new Set(
+    required("REMINDER_SENDER_SUBS")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+  if (!allowed.size) throw Error("Empty REMINDER_SENDER_SUBS");
+  const auth = betterAuth({
+    baseURL,
+    secret: required("BETTER_AUTH_SECRET"),
+    database: db,
+    account: { encryptOAuthTokens: true, accountLinking: { enabled: false } },
+    emailAndPassword: { enabled: false },
+    plugins: [
+      genericOAuth({
+        config: [
+          {
+            providerId,
+            clientId: required("BETTER_AUTH_CLIENT_ID"),
+            clientSecret: required("BETTER_AUTH_CLIENT_SECRET"),
+            tokenEndpointAuth: { method: "client_secret_post" },
+            discoveryUrl: issuer + "/.well-known/openid-configuration",
+            pkce: true,
+            scopes: ["openid", "profile", "email"],
+            requireIdTokenVerification: true,
+            disableProviderLogout: true,
+            async getUserInfo(tokens) {
+              // genericOAuth checks signature, audience, expiry and nonce before this hook
+              // for ID tokens, but also calls the hook on access-token-only responses.
+              if (!tokens.idToken || !tokens.scopes?.includes("openid"))
+                return null;
+              const { sub, email, name, exp } = decodeJwt(tokens.idToken);
+              if (
+                !sub ||
+                typeof sub !== "string" ||
+                typeof email !== "string" ||
+                typeof exp !== "number"
+              )
+                return null;
+              return {
+                id: sub,
+                sub,
+                email,
+                name: typeof name === "string" ? name : sub,
+                emailVerified: false,
+              };
+            },
+          },
+        ],
+      }),
+    ],
+  });
+  // Check the actual discovery configuration used by Better Auth before
+  // exposing any routes. Refuse startup even if discovery would be retried.
+  const provider = (await auth.$context).socialProviders.find(
+    (p) => p.id === providerId,
+  );
+  const settings = provider?.idToken;
+  if (
+    !settings ||
+    !("issuer" in settings) ||
+    settings.issuer !== issuer ||
+    settings.algorithms?.length !== 1 ||
+    settings.algorithms[0] !== "RS256"
+  )
+    throw Error("Expected Sidequest issuer and RS256 only");
+  await (await getMigrations(auth.options)).runMigrations();
+  const account = db.prepare(
+    "SELECT accountId FROM account WHERE userId = ? AND providerId = ?",
+  );
+  return async (req: Request) => {
+    const path = new URL(req.url).pathname;
+    const post = req.method === "POST";
+    if (post && req.headers.get("origin") !== baseURL)
+      return new Response(null, { status: 403 });
+    if (path === "/api/auth/callback/sidequest" && req.method === "GET")
+      return auth.handler(req);
+    if (path === "/api/auth/error" && req.method === "GET")
+      return new Response(
+        'Sign-in failed. <a href="/">Return to sign-in</a>',
+        { status: 401, headers: { "content-type": "text/html; charset=utf-8" } },
+      );
+    if (post && (path === "/login" || path === "/logout")) {
+      const headers = req.headers;
+      const response =
+        path === "/login"
+          ? await auth.api.signInSocial({
+              headers,
+              body: { provider: providerId, callbackURL: baseURL + "/" },
+              asResponse: true,
+            })
+          : await auth.api.signOut({ headers, asResponse: true });
+      if (!response.ok) return response;
+      const redirect = new Headers({
+        location: response.headers.get("location") ?? "/",
+      });
+      for (const cookie of response.headers.getSetCookie())
+        redirect.append("set-cookie", cookie);
+      return new Response(null, { status: 303, headers: redirect });
+    }
+    const form =
+      (path === "/" || path === "/index.php") && req.method === "GET";
+    if (!form && !(post && path === "/smtpgmail.php"))
+      return new Response(null, { status: 404 });
+    const session = await auth.api.getSession({ headers: req.headers });
+    const row = session && account.get(session.user.id, providerId);
+    if (
+      !session ||
+      typeof row?.accountId !== "string" ||
+      !allowed.has(row.accountId)
+    ) {
+      const body = session
+        ? 'Access denied. <form action="/logout" method="post"><button>Sign out</button></form>'
+        : '<form action="/login" method="post"><button>Sign in with Sidequest</button></form>';
+      const page = `<!doctype html><html lang="en"><head>
+        <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Email to SMS</title><link rel="stylesheet" href="/css/reminder.css">
+        </head><body><main class="page-width result-layout">
+        <h1>Email to SMS</h1>${body}</main></body></html>`;
+      return new Response(page, {
+        status: session ? 403 : 401,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+        },
+      });
+    }
+    return php(req);
+  };
+}
