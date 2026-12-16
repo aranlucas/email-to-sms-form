@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+if (getenv('REMINDER_AUTHORIZED') !== '1') {
+    http_response_code(403);
+    exit('Sign in through the application.');
+}
+
 require_once __DIR__ . '/src/PhpMailerTransport.php';
 require_once __DIR__ . '/src/ReminderForm.php';
 

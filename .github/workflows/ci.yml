@@ -52,13 +52,28 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: composer check
 
+  auth:
+    if: ${{ github.event.pull_request.draft != true }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends php-cgi
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+
   ci:
     if: ${{ (always()) && github.event.pull_request.draft != true }}
-    needs: php
+    needs: [php, auth]
     runs-on: ubuntu-slim
     timeout-minutes: 1
     steps:
       - name: Require every supported PHP runtime to pass
         env:
+          AUTH_RESULT: ${{ needs.auth.result }}
           PHP_RESULT: ${{ needs.php.result }}
-        run: test "$PHP_RESULT" = success
+        run: test "$PHP_RESULT" = success && test "$AUTH_RESULT" = success

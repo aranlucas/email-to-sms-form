@@ -4,6 +4,17 @@ declare(strict_types=1);
 
 // Exercise the actual entrypoint in subprocesses; remove mail configuration so it
 // cannot initialize SMTP, regardless of the machine's environment.
+foreach (['index.php', 'smtpgmail.php'] as $entry) {
+    $script = 'putenv("REMINDER_AUTHORIZED"); register_shutdown_function(function () { echo http_response_code(); });'
+        . 'require ' . var_export(__DIR__ . '/../' . $entry, true) . ';';
+    $process = proc_open([PHP_BINARY, '-r', $script], [1 => ['pipe', 'w']], $pipes);
+    $output = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    if (proc_close($process) !== 0 || $output !== 'Sign in through the application.403') {
+        throw new RuntimeException('Direct PHP access must be forbidden.');
+    }
+}
+
 $cases = [
     ['GET', [], 405, 'Submit the message form'],
     ['POST', ['submission' => null, 'email' => '2025550100', 'message' => 'fixture'], 409, 'already submitted'],
@@ -13,7 +24,7 @@ $cases = [
     ['POST', ['email' => '2025550100', 'message' => '<script>private fixture</script>'], 503, 'Messaging is unavailable'],
 ];
 foreach ($cases as [$method, $post, $status, $message]) {
-    $script = 'putenv("REMINDER_SMTP_USERNAME"); putenv("REMINDER_SMTP_PASSWORD"); putenv("REMINDER_FROM_ADDRESS");'
+    $script = 'putenv("REMINDER_AUTHORIZED=1"); putenv("REMINDER_SMTP_USERNAME"); putenv("REMINDER_SMTP_PASSWORD"); putenv("REMINDER_FROM_ADDRESS");'
         . '$_SERVER["REQUEST_METHOD"] = ' . var_export($method, true) . ';'
         . '$_POST = ' . var_export($post, true) . ';'
         . 'ob_start(); require ' . var_export(__DIR__ . '/../index.php', true) . '; $form = ob_get_clean();'
