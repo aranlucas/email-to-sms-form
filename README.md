@@ -1,4 +1,4 @@
-# Reminder
+# email-to-sms-form
 
 A PHP form that sends messages immediately through email-to-SMS gateways; it does not schedule reminders.
 
@@ -18,7 +18,7 @@ Before sending, configure these environment variables in the PHP server's enviro
 
 Keep credentials out of source control and publicly served files; rotate any previously committed credentials before reuse. The application does not read `.env` files. It uses Gmail SMTPS (`smtp.gmail.com:465`); missing configuration prevents sending and returns an unavailable response.
 
-`composer dev` serves the app at `https://reminder.localhost/index.php` through [Portless](https://github.com/vercel-labs/portless) (`npm install -g portless`); its first run may ask for `sudo` to bind port 443 and trust a local certificate.
+`composer dev` serves the app at `https://email-to-sms-form.localhost/index.php` through [Portless](https://github.com/vercel-labs/portless) (`npm install -g portless`); its first run may ask for `sudo` to bind port 443 and trust a local certificate.
 
 ## Delivery contract
 

@@ -1,6 +1,6 @@
 {
-    "name": "aranlucas/reminder",
-    "description": "A small PHP reminder form using SMTP messaging gateways",
+    "name": "aranlucas/email-to-sms-form",
+    "description": "A PHP form that sends text messages through email-to-SMS gateways",
     "type": "project",
     "license": "proprietary",
     "require": {
@@ -25,6 +25,6 @@
             "@lint",
             "@test"
         ],
-        "dev": "portless run --name reminder --app-port 8000 php -S 127.0.0.1:8000"
+        "dev": "portless run --name email-to-sms-form --app-port 8000 php -S 127.0.0.1:8000"
     }
 }

@@ -13,14 +13,14 @@ header('Cache-Control: no-store');
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Write and send a text message through your configured messaging gateway.">
-  <title>Send a text message · Reminder</title>
+  <title>Send a text message · Email to SMS</title>
   <link href="css/bootstrap.min.css" rel="stylesheet">
   <link href="css/reminder.css" rel="stylesheet">
 </head>
 <body>
   <a class="skip-link" href="#message-form">Skip to message</a>
   <header class="app-header">
-    <div class="page-width"><a class="app-name" href="./"><img src="assets/icon.svg" alt="" width="32" height="32">Reminder</a></div>
+    <div class="page-width"><a class="app-name" href="./"><img src="assets/icon.svg" alt="" width="32" height="32">Email to SMS</a></div>
   </header>
   <main class="page-width">
     <div class="message-layout">
