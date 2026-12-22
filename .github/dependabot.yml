@@ -1,14 +1,21 @@
 version: 2
-updates:
-  - package-ecosystem: github-actions
-    directory: /
+multi-ecosystem-groups:
+  weekly-dependencies:
     schedule:
       interval: weekly
       day: thursday
       time: "06:00"
       timezone: America/Los_Angeles
-    open-pull-requests-limit: 1
-    groups:
-      weekly-dependencies:
-        applies-to: version-updates
-        patterns: ["*"]
+updates:
+  - package-ecosystem: npm
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: weekly-dependencies
+  - package-ecosystem: composer
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: weekly-dependencies
+  - package-ecosystem: github-actions
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: weekly-dependencies
