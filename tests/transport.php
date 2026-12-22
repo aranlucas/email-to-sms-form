@@ -17,7 +17,7 @@ final class FakeSmtp extends SMTP
     public array $recipients = [];
     public array $results = [false, true];
     public function connected() { return true; }
-    public function mail($from) { $this->recipients = []; return true; }
+    public function mail($from, $ret = '', $envid = '') { $this->recipients = []; return true; }
     public function recipient($address, $dsn = '')
     {
         $this->recipients[] = $address;
