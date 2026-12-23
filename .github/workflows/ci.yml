@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ["8.2.35", "8.3.36", "8.4.27", "8.5.12"]
+        php: ["8.2.37", "8.3.38", "8.4.29", "8.5.14", "8.6.1"]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,11 +34,12 @@ jobs:
         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
-          tools: composer:v2.10.3
+          tools: composer:v2.11.4
           coverage: none
 
       - name: Verify patched runtime
         run: |
+          test "$(php -r 'echo PHP_VERSION;')" = "${{ matrix.php }}"
           composer check-platform-reqs --lock
 
       - name: Install locked dependencies without scripts or plugins
@@ -72,7 +73,7 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 1
     steps:
-      - name: Require every supported PHP runtime to pass
+      - name: Require PHP and Node checks to pass
         env:
           AUTH_RESULT: ${{ needs.auth.result }}
           PHP_RESULT: ${{ needs.php.result }}

@@ -71,11 +71,11 @@ Run `composer audit --locked` separately when network access is available; it qu
 
 ### Git hooks
 
-Install [hk](https://hk.jdx.dev/getting_started.html) 2.15 or newer and run `hk install` once in your clone. The pre-commit hook formats whitespace and lints staged PHP. The pre-push hook verifies your PHP platform, installs locked dependencies, validates the manifest, and runs the full suite on your local PHP version. Install dependencies during setup and push from a clean checkout of the branch you are pushing so the hook checks that tree.
+Install [hk](https://hk.jdx.dev/getting_started.html) 2.15 or newer and run `hk install` once in your clone. The pre-commit hook formats whitespace and lints staged PHP. The pre-push hook verifies your PHP platform, installs locked dependencies, validates the manifest, and runs the PHP suite on your local PHP version. Install dependencies during setup and push from a clean checkout of the branch you are pushing so the hook checks that tree.
 
 ### CI matrix
 
-With [act](https://github.com/nektos/act) and Docker, run the four PHP jobs and their aggregate check from a clean checkout:
+With [act](https://github.com/nektos/act) and Docker, run the five PHP jobs, the Node type check and auth and CGI tests, and the aggregate check from a clean checkout:
 
 ```sh
 act push -W .github/workflows/ci.yml -j ci \

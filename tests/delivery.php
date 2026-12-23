@@ -43,6 +43,9 @@ foreach ([
     check($report['http_status'] === $httpStatus, 'HTTP status must reflect aggregate outcome.');
     check(count($report['outcomes']) === 5 && count($transport->calls) === 5, 'Every gateway is attempted once, including after a rejection.');
     check(count(array_unique(array_column($transport->calls, 0))) === 5, 'Gateway recipients must be distinct.');
+    foreach ($transport->calls as $index => [$recipient]) {
+        check(($report['outcomes'][$recipient] ?? null) === $results[$index], 'Each recipient must retain its own transport result.');
+    }
     check(array_unique(array_column($transport->calls, 1)) === ["Literal <b>message</b>\nSecond line"], 'Pass the literal message to every gateway.');
     check(!str_contains($report['message'], '2025550100'), 'Public result must not leak the phone number.');
     if ($status === 'partial') {
