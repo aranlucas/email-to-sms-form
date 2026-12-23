@@ -24,3 +24,7 @@ Before hand-writing general-purpose code, use a well-maintained library: activel
 - Protect observable contracts so tests survive behavior-preserving refactors.
 - Distinguish temporary development scaffolding from checks worth maintaining.
 - Never delete or weaken a failing test just to make the suite pass.
+
+## Local checks
+
+Run `npm run check` after installing the locked dependencies. It takes about 3 seconds on macOS, runs the TypeScript check and Node tests, verifies Composer platform requirements, validates `composer.json`, and lints and tests the PHP code. It does not cover the CI PHP version matrix, `composer audit --locked` (needs network access), or real sign-in, SMTP delivery and browser flows.
