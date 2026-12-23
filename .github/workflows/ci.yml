@@ -65,7 +65,7 @@ jobs:
           node-version: 24
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends php-cgi
       - run: npm ci --ignore-scripts
-      - run: npm run check
+      - run: npm run check:node
 
   ci:
     if: ${{ (always()) && github.event.pull_request.draft != true }}

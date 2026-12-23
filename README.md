@@ -60,18 +60,15 @@ Before any public deployment, review the sender list, rate limiting and carrier 
 
 ```sh
 npm run check
-composer check-platform-reqs --lock
-composer validate --strict
-composer check
 ```
 
-The Node tests mock OIDC discovery, token exchange and signing keys. The PHP tests use fake delivery outcomes and an in-memory SMTP adapter, and unset SMTP configuration for entrypoint checks. They require the installed dependencies but no credentials, and do not contact SMTP servers or send notifications.
+It runs the TypeScript check and Node tests, checks Composer platform requirements against the lock file, validates `composer.json`, and lints and tests the PHP code. The Node tests mock OIDC discovery, token exchange and signing keys. The PHP tests use fake delivery outcomes and an in-memory SMTP adapter, and unset SMTP configuration for entrypoint checks. They require the installed dependencies but no credentials, and do not contact SMTP servers or send notifications.
 
 Run `composer audit --locked` separately when network access is available; it queries the advisory service and is not an offline check.
 
 ### Git hooks
 
-Install [hk](https://hk.jdx.dev/getting_started.html) 2.15 or newer and run `hk install` once in your clone. The pre-commit hook formats whitespace and lints staged PHP. The pre-push hook verifies your PHP platform, installs locked dependencies, validates the manifest, and runs the PHP suite on your local PHP version. Install dependencies during setup and push from a clean checkout of the branch you are pushing so the hook checks that tree.
+Install [hk](https://hk.jdx.dev/getting_started.html) 2.15 or newer and run `hk install` once in your clone. The pre-commit hook formats whitespace and lints staged PHP. The pre-push hook installs locked Composer dependencies and runs `npm run check` on your local Node and PHP versions. Install dependencies during setup and push from a clean checkout of the branch you are pushing so the hook checks that tree.
 
 ### CI matrix
 

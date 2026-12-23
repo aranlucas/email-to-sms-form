@@ -20,20 +20,12 @@ hooks {
   ["pre-push"] {
     timeout = "9s"
     steps {
-      ["platform"] {
-        check = "composer check-platform-reqs --lock"
-      }
       ["install"] {
-        depends = "platform"
         check = "composer install --no-interaction --prefer-dist --no-progress --no-scripts --no-plugins"
-      }
-      ["validate"] {
-        depends = "install"
-        check = "composer validate --strict"
       }
       ["check"] {
         depends = "install"
-        check = "composer check"
+        check = "npm run check"
       }
     }
   }
