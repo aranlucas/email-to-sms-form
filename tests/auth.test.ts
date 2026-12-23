@@ -39,6 +39,7 @@ for (const scenario of [
     const allowed = scenario === "allowed" || scenario === "no email";
     let nonce = "",
       calls = 0,
+      tokenResponses = 0,
       userInfoCalls = 0;
     const alg = scenario === "RS384" ? "RS384" : "RS256";
     const pair = alg === "RS384" ? await generateKeyPair(alg) : keys;
@@ -97,7 +98,7 @@ for (const scenario of [
           .sign(
             scenario === "bad signature" ? other.privateKey : pair.privateKey,
           );
-        return Response.json({
+        const response = Response.json({
           scope:
             scenario === "missing scope"
               ? "profile email"
@@ -106,6 +107,8 @@ for (const scenario of [
           token_type: "Bearer",
           id_token: scenario === "missing token" ? undefined : token,
         });
+        tokenResponses++;
+        return response;
       },
     );
     const init = () =>
@@ -123,8 +126,10 @@ for (const scenario of [
           return new Response("fake");
         },
       );
-    if (["discovery issuer", "RS384", "empty allowlist"].includes(scenario))
-      return assert.rejects(init, /issuer|RS256|REMINDER_SENDER_SUBS/);
+    if (scenario === "empty allowlist")
+      return assert.rejects(init, /Empty REMINDER_SENDER_SUBS/);
+    if (scenario === "discovery issuer" || scenario === "RS384")
+      return assert.rejects(init, /Expected Sidequest issuer and RS256 only/);
     const app = await init();
     const jar = new Map<string, string>();
     async function request(path: string, method = "GET", source = origin) {
@@ -169,6 +174,11 @@ for (const scenario of [
         encodeURIComponent(issuer) +
         "&state=" +
         encodeURIComponent(url.searchParams.get("state")!),
+    );
+    assert.equal(
+      tokenResponses,
+      1,
+      "Callback must receive the fixture token response",
     );
     assert.equal(
       (await request("/smtpgmail.php", "POST", "https://other.test")).status,
