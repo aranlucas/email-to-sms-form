@@ -25,6 +25,6 @@
             "@lint",
             "@test"
         ],
-        "dev": "portless run --name email-to-sms-form --app-port 8000 npm start"
+        "dev": "npm run dev"
     }
 }
