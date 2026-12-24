@@ -8,7 +8,11 @@ require_once __DIR__ . '/ReminderDelivery.php';
 
 final class PhpMailerTransport implements ReminderTransport
 {
-    public function __construct(private PHPMailer $mailer) {}
+    public function __construct(private PHPMailer $mailer)
+    {
+        // Sign in once and reuse the connection for every gateway.
+        $this->mailer->SMTPKeepAlive = true;
+    }
 
     public static function fromEnvironment(): self
     {
