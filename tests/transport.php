@@ -16,7 +16,16 @@ final class FakeSmtp extends SMTP
     public array $deliveries = [];
     public array $recipients = [];
     public array $results = [false, true];
-    public function connected() { return true; }
+    public int $connections = 0;
+    private bool $open = false;
+    public function connect($host, $port = null, $timeout = 30, $options = [])
+    {
+        ++$this->connections;
+        return $this->open = true;
+    }
+    public function connected() { return $this->open; }
+    public function hello($host = '') { return true; }
+    public function reset() { return true; }
     public function mail($from, $ret = '', $envid = '') { $this->recipients = []; return true; }
     public function recipient($address, $dsn = '')
     {
@@ -28,8 +37,8 @@ final class FakeSmtp extends SMTP
         $this->deliveries[] = ['recipients' => $this->recipients, 'message' => $message];
         return array_shift($this->results) ?? true;
     }
-    public function quit($close_on_error = true) { return true; }
-    public function close() { $this->recipients = []; }
+    public function quit($close_on_error = true) { $this->close(); return true; }
+    public function close() { $this->recipients = []; $this->open = false; }
 }
 
 $assertions = 0;
@@ -81,4 +90,5 @@ $pipelineMail->setFrom('sender@example.test');
 $report = ReminderDelivery::send('2025550100', '0', fn () => new PhpMailerTransport($pipelineMail));
 check($report['status'] === 'partial', 'Whole delivery command preserves the first failure through the real mailer.');
 check(count($pipelineSmtp->deliveries) === 5, 'A non-empty zero message reaches every fake gateway.');
+check($pipelineSmtp->connections === 1, 'Every gateway shares one SMTP connection, even after a rejection.');
 echo "PHPMailer adapter contracts passed: $assertions assertions\n";
