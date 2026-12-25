@@ -7,6 +7,24 @@ import type { DatabaseSync } from "node:sqlite";
 const issuer = "https://auth.aranlucas.workers.dev/api/auth";
 const providerId = "sidequest";
 
+// Signed-out visitors never reach the PHP pages, so these three need the same frame.
+function page(status: number, heading: string, content: string) {
+  const html = `<!doctype html><html lang="en"><head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>${heading} · Email to SMS</title>
+    <link rel="stylesheet" href="/css/bootstrap.min.css"><link rel="stylesheet" href="/css/reminder.css">
+    </head><body><header class="app-header">
+    <div class="page-width"><a class="app-name" href="/"><img src="/assets/icon.svg" alt="" width="32" height="32">Email to SMS</a></div>
+    </header><main class="page-width result-layout"><h1>${heading}</h1>${content}</main></body></html>`;
+  return new Response(html, {
+    status,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+    },
+  });
+}
+
 export async function createApp(
   env: NodeJS.ProcessEnv,
   db: DatabaseSync,
@@ -112,10 +130,11 @@ export async function createApp(
     if (path === "/api/auth/callback/sidequest" && req.method === "GET")
       return auth.handler(req);
     if (path === "/api/auth/error" && req.method === "GET")
-      return new Response('Sign-in failed. <a href="/">Return to sign-in</a>', {
-        status: 401,
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
+      return page(
+        401,
+        "Sign-in failed",
+        '<p><a class="result-return" href="/">Return to sign-in</a></p>',
+      );
     if (post && (path === "/login" || path === "/logout")) {
       const headers = req.headers;
       const response =
@@ -145,21 +164,17 @@ export async function createApp(
       typeof row?.accountId !== "string" ||
       !allowed.has(row.accountId)
     ) {
-      const body = session
-        ? 'Access denied. <form action="/logout" method="post"><button>Sign out</button></form>'
-        : '<form action="/login" method="post"><button>Sign in with Sidequest</button></form>';
-      const page = `<!doctype html><html lang="en"><head>
-        <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Email to SMS</title><link rel="stylesheet" href="/css/reminder.css">
-        </head><body><main class="page-width result-layout">
-        <h1>Email to SMS</h1>${body}</main></body></html>`;
-      return new Response(page, {
-        status: session ? 403 : 401,
-        headers: {
-          "content-type": "text/html; charset=utf-8",
-          "cache-control": "no-store",
-        },
-      });
+      return session
+        ? page(
+            403,
+            "Access denied",
+            '<p>This account may not send messages.</p><form action="/logout" method="post"><button class="btn btn-primary send-button">Sign out</button></form>',
+          )
+        : page(
+            401,
+            "Sign in",
+            '<form action="/login" method="post"><button class="btn btn-primary send-button">Sign in with Sidequest</button></form>',
+          );
     }
     return php(req);
   };

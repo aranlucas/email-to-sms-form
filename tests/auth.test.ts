@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
+import { readFile } from "node:fs/promises";
 import { createApp } from "../app.ts";
 
 const origin = "https://email-to-sms-form.localhost";
@@ -13,6 +14,11 @@ const config = {
   BETTER_AUTH_CLIENT_SECRET: crypto.randomUUID(),
   REMINDER_SENDER_SUBS: "sender",
 };
+const stylesheets = (html: string) =>
+  [...html.matchAll(/<link[^>]*href="\/?(css\/[^"]+)"/g)].map((m) => m[1]);
+const formStyles = stylesheets(
+  await readFile(new URL("../index.php", import.meta.url), "utf8"),
+);
 const keys = await generateKeyPair("RS256");
 const other = await generateKeyPair("RS256");
 for (const scenario of [
@@ -154,7 +160,11 @@ for (const scenario of [
     }
     const send = () => request("/smtpgmail.php", "POST");
     assert.equal((await send()).status, 401);
-    assert.equal((await request("/")).status, 401);
+    for (const path of ["/", "/api/auth/error"]) {
+      const signedOut = await request(path);
+      assert.equal(signedOut.status, 401);
+      assert.deepEqual(stylesheets(await signedOut.text()), formStyles);
+    }
     const login = await request("/login", "POST");
     const url = new URL(login.headers.get("location")!);
     assert.equal(
@@ -188,10 +198,12 @@ for (const scenario of [
       (await send()).status,
       allowed ? 200 : scenario === "other subject" ? 403 : 401,
     );
+    const form = await request("/index.php");
     assert.equal(
-      (await request("/index.php")).status,
+      form.status,
       allowed ? 200 : scenario === "other subject" ? 403 : 401,
     );
+    if (!allowed) assert.deepEqual(stylesheets(await form.text()), formStyles);
     const needsProfile =
       allowed ||
       scenario === "other subject" ||

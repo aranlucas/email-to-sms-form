@@ -1,13 +1,15 @@
 // Preloaded into server.ts by the verify skill: a Sidequest stand-in, the HTTPS
 // front door Portless would provide, and a loopback mail server. State lives in
 // the working directory: `sub` is the account that signs in, `mail.jsonl` the mail.
+// Runs in a container without a route out. Only the front door is published, on the
+// host's loopback address, so it is the one server that listens on every address.
 import { appendFileSync, readFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 import { SignJWT, exportJWK, generateKeyPair } from "jose";
 
-const origin = "https://127.0.0.1:4543";
+const origin = process.env.BETTER_AUTH_URL!;
 const issuer = "https://auth.aranlucas.workers.dev/api/auth";
 const keys = await generateKeyPair("RS256");
 const subject = () => readFileSync("sub", "utf8").trim();
@@ -82,7 +84,7 @@ https
       req.pipe(upstream);
     },
   )
-  .listen(4543, "127.0.0.1");
+  .listen(4543, "0.0.0.0");
 
 // Speaks enough SMTP for PHPMailer. vtext.com refuses messages that say PARTIAL.
 net
