@@ -40,7 +40,7 @@ enter sender; count
 4. Send to a number with dots. Expect `Gateways accepted your message` and five lines to `2025550100@…`.
 
    ```sh
-   send 202.555.0100 "dots are fine"; mail | tail -5
+   send 202.555.0100 "dots are fine"; sent_mail | tail -5
    ```
 
 ## Gotchas

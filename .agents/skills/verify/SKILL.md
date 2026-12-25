@@ -7,7 +7,7 @@ description: Verify the email-to-SMS form by running the real Node server, PHP p
 
 `npm run check` covers the suites. This drives the whole path a sender uses: sign-in, form, PHP, SMTP. No secrets are needed.
 
-**No text can be sent.** `tests/verify/` replaces the sign-in provider and PHPMailer's socket to Gmail, and the container has no route to any outside address. Doctor checks both. A real send texts a person: get the user's explicit go-ahead and number first.
+**No text can be sent.** `tests/verify/` replaces the sign-in provider and PHPMailer's socket to Gmail, and the container has no route to any outside address. It can still open ports that other containers on this machine publish; the app never does. Doctor checks both. A real send texts a person: get the user's explicit go-ahead and number first.
 
 ## Launch
 
@@ -62,7 +62,7 @@ checks() {
   [ "$(is "$NET")" = "true $RUN bridge" ] && [ "$(is "$APP")" = "true $RUN container:$NET" ] && echo "containers are ours" &&
     [ "$(dk port "$NET")" = "4543/tcp -> 127.0.0.1:${URL##*:}" ] && web "$URL/" | grep -q 'Sign in with Sidequest' && echo "page is ours, on loopback only" &&
     [ -n "$SUMS" ] && [ "$SUMS" = "$(sums)" ] && echo "$SUMS" | (cd "$COPY" && shasum -c --status) && echo "code is current" &&
-    sealed && [ "$(dk exec "$APP" php -r 'echo @stream_socket_client("tcp://1.1.1.1:443", $c, $e, 3) ? "open" : "blocked";')" = blocked ] && echo "nothing can leave" &&
+    sealed && [ "$(dk exec "$APP" php -r 'echo @stream_socket_client("tcp://1.1.1.1:443", $c, $e, 3) ? "open" : "blocked";')" = blocked ] && echo "no outside address can be reached" &&
     dk exec "$APP" php-cgi -i | grep -q 'auto_prepend_file.*/app/tests/verify/smtp-socket.php' && [ "$(dk exec "$APP" php -r 'echo trim(fgets(fsockopen("127.0.0.1", 4525)));')" = "220 stub" ] && echo "mail goes to the stand-in" &&
     browser open --config="$RUN/pw.json" "$URL/" > "$RUN/open.txt" && track "$(sed -n 's/.*opened with pid \([0-9]*\).*/\1/p' "$RUN/open.txt")" && [ "$(browser --raw eval '() => location.origin + " " + document.title')" = "\"$URL Sign in · Email to SMS\"" ] && echo "browser shows it"
 }
@@ -78,7 +78,7 @@ Expect all six lines. The checks stop at the first that fails, `doctor` then exi
 
 ## Evidence
 
-Everything goes in `$EVIDENCE`, outside the repository. Open every screenshot. Pair each page result with the `mail` lines: the page can claim a send that never reached the mail server.
+Everything goes in `$EVIDENCE`, outside the repository. Open every screenshot. Pair each page result with the `sent_mail` lines: the page can claim a send that never reached the mail server.
 
 ## Clean up
 
@@ -101,4 +101,4 @@ Expect `all processes and containers stopped`. This also works after a crash or 
 
 ## Report
 
-Give each step you ran, the page and `mail` lines that prove it, and the evidence path. Say that sign-in and the mail server were stand-ins: real Sidequest sign-in, Gmail and arrival on a phone were not covered.
+Give each step you ran, the page and `sent_mail` lines that prove it, and the evidence path. Say that sign-in and the mail server were stand-ins: real Sidequest sign-in, Gmail and arrival on a phone were not covered.

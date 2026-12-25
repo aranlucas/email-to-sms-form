@@ -20,25 +20,25 @@ Preconditions: the helpers from [README.md](README.md).
 1. Post the form signed out. Expect `401`.
 
    ```sh
-   count; code -H "origin: $URL" -d 'email=2025550100&message=x' "$URL/smtpgmail.php"
+   count; status_of -H "origin: $URL" -d 'email=2025550100&message=x' "$URL/smtpgmail.php"
    ```
 
 2. Post from another site, then without an origin. Expect `403` twice.
 
    ```sh
-   code -H 'origin: https://evil.test' -d 'email=2025550100&message=x' "$URL/smtpgmail.php"; code -d 'email=2025550100&message=x' "$URL/smtpgmail.php"
+   status_of -H 'origin: https://evil.test' -d 'email=2025550100&message=x' "$URL/smtpgmail.php"; status_of -d 'email=2025550100&message=x' "$URL/smtpgmail.php"
    ```
 
 3. Ask for source files and the session database. Expect `404` three times.
 
    ```sh
-   code "$URL/src/ReminderForm.php"; code "$URL/app.ts"; code "$URL/sessions.sqlite"
+   status_of "$URL/src/ReminderForm.php"; status_of "$URL/app.ts"; status_of "$URL/sessions.sqlite"
    ```
 
 4. Post more than 64 KiB. Expect `413`.
 
    ```sh
-   gate && head -c 70000 /dev/zero | tr '\0' x > "$RUN/big" && code -H "origin: $URL" --data-binary "@$RUN/big" "$URL/smtpgmail.php"
+   gate && head -c 70000 /dev/zero | tr '\0' x > "$RUN/big" && status_of -H "origin: $URL" --data-binary "@$RUN/big" "$URL/smtpgmail.php"
    ```
 
 5. Run both PHP pages without Node. Expect `Status: 403 Forbidden` twice. Then expect the first count again: nothing was sent.
@@ -49,4 +49,4 @@ Preconditions: the helpers from [README.md](README.md).
 
 ## Gotchas
 
-- `web` and `code` trust only this run's certificate, so an answer from another server fails.
+- `web` and `status_of` trust only this run's certificate, so an answer from another server fails.
