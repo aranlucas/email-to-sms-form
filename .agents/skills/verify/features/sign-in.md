@@ -17,10 +17,10 @@ Open the site and choose `Sign in with Sidequest`.
 
 Preconditions: the helpers from [README.md](README.md).
 
-1. Open the site signed out. Expect the button `Sign in with Sidequest`.
+1. Open the site signed out. Expect the button `Sign in with Sidequest`, under the same dark header as the form.
 
    ```sh
-   quiet cookie-clear; page
+   quiet cookie-clear; page; pw screenshot --filename=signed-out.png
    ```
 
 2. Sign in as a sender. Expect the heading `Send a text message` and the form.
@@ -35,7 +35,7 @@ Preconditions: the helpers from [README.md](README.md).
    tap 'Sign out'; look; page
    ```
 
-4. Sign in with an account that is not on the allowlist. Expect `Access denied.` and a `Sign out` button, not the form.
+4. Sign in with an account that is not on the allowlist. Expect `Access denied` and a `Sign out` button, not the form.
 
    ```sh
    enter stranger; pw screenshot --filename=denied.png

@@ -64,7 +64,7 @@ checks() {
     [ -n "$SUMS" ] && [ "$SUMS" = "$(sums)" ] && echo "$SUMS" | (cd "$COPY" && shasum -c --status) && echo "code is current" &&
     sealed && [ "$(dk exec "$APP" php -r 'echo @stream_socket_client("tcp://1.1.1.1:443", $c, $e, 3) ? "open" : "blocked";')" = blocked ] && echo "nothing can leave" &&
     dk exec "$APP" php-cgi -i | grep -q 'auto_prepend_file.*/app/tests/verify/smtp-socket.php' && [ "$(dk exec "$APP" php -r 'echo trim(fgets(fsockopen("127.0.0.1", 4525)));')" = "220 stub" ] && echo "mail goes to the stand-in" &&
-    browser open --config="$RUN/pw.json" "$URL/" > "$RUN/open.txt" && track "$(sed -n 's/.*opened with pid \([0-9]*\).*/\1/p' "$RUN/open.txt")" && [ "$(browser --raw eval '() => location.origin + " " + document.title')" = "\"$URL Email to SMS\"" ] && echo "browser shows it"
+    browser open --config="$RUN/pw.json" "$URL/" > "$RUN/open.txt" && track "$(sed -n 's/.*opened with pid \([0-9]*\).*/\1/p' "$RUN/open.txt")" && [ "$(browser --raw eval '() => location.origin + " " + document.title')" = "\"$URL Sign in · Email to SMS\"" ] && echo "browser shows it"
 }
 doctor() { CHECKED=; checks > "${EVIDENCE:?run Launch first}/doctor.txt" 2>&1 && CHECKED=$RUN; cat "$EVIDENCE/doctor.txt"; gate; }
 doctor
