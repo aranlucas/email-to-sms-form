@@ -11,10 +11,74 @@ description: Verify the email-to-SMS form by running the real Node server, PHP p
 
 ## Launch
 
-Needs Docker, Node, `curl` and Chrome, but not PHP or Composer. Run everything from the repository root in one zsh or bash shell. The run uses a copy of your working tree without ignored or `.env*` files, a temporary home folder and free ports, so two runs can go side by side.
+Needs Python 3, Docker, Node, `lsof`, `curl` and Chrome, but not PHP or Composer. Run everything from the repository root in one zsh or bash shell. The run uses a copy of your working tree without ignored or `.env*` files, a temporary home folder and free ports, so two runs can go side by side.
 
 ```sh
-REPO=$PWD EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d)} RUN=$(mktemp -d) APP= NET= URL= SUMS= CHECKED=; COPY=$RUN/app
+valid_run() {
+  [ -n "${RUN:-}" ] && [ -n "${EVIDENCE:-}" ] && [ -n "${OWNER:-}" ] &&
+    [ "$(cd "$RUN" && pwd -P)" = "$RUN" ] && [ "$(cd "$EVIDENCE" && pwd -P)" = "$EVIDENCE" ] &&
+    [ -f "$RUN/.verify-run" ] && [ ! -L "$RUN/.verify-run" ] && printf '%s\n' "sms" "$RUN" "$EVIDENCE" "$OWNER" | cmp -s - "$RUN/.verify-run"
+}
+prepare() {
+  RUN= EVIDENCE= OWNER= CHECKED=
+  RUN=$(mktemp -d "${TMPDIR:-/tmp}/verify.XXXXXXXXXX") && [ -n "$RUN" ] && RUN=$(cd "$RUN" && pwd -P) &&
+    EVIDENCE=${VERIFY_EVIDENCE:-$(mktemp -d "${TMPDIR:-/tmp}/verify.XXXXXXXXXX")} && [ -n "$EVIDENCE" ] && mkdir -p "$EVIDENCE" && EVIDENCE=$(cd "$EVIDENCE" && pwd -P) || return 1
+  case "$EVIDENCE/" in "$RUN/"*) return 1;; esac
+  OWNER=${RUN##*/}-$$
+  printf '%s\n' "sms" "$RUN" "$EVIDENCE" "$OWNER" > "$RUN/.verify-run" && valid_run || return 1
+  : > "$RUN/procs" || return 1
+  printf 'RUN=%q EVIDENCE=%q OWNER=%q\n' "$RUN" "$EVIDENCE" "$OWNER"
+}
+processes() {
+  valid_run && python3 - "$RUN" "$$" "$@" <<'PYTHON'
+import os, subprocess, sys, time
+from pathlib import Path
+run, shell, mode, *args = sys.argv[1:]
+records = Path(run, "procs")
+def read(*cmd):
+    return subprocess.check_output(cmd, text=True, errors="replace").splitlines()
+def check(ok):
+    if not ok: sys.exit("Incomplete inspection or stale process identity")
+def scan():
+    rows = [line.split(None, 2) for line in read("ps","-ww","-axo","pid=,ppid=,lstart=,command=")]
+    table = {pid: (parent, info) for pid, parent, info in rows}
+    cwd = read("lsof","-nP","-a","-u",str(os.getuid()),"-d","cwd","-Fpn")
+    dirs = {}
+    for line in cwd:
+        if line.startswith("p"): current = line[1:]
+        if line.startswith("n/"): dirs[current] = line[1:]
+    check({shell, str(os.getpid())} <= table.keys() & dirs.keys())
+    check(records.is_file() and not records.is_symlink())
+    saved = dict(line.split(" ",1) for line in records.read_text().splitlines())
+    for pid, identity in saved.items():
+        try: os.getpgid(int(pid))
+        except ProcessLookupError: continue
+        check(pid in table and table[pid][1] == identity)
+    live = set(saved) & table.keys()
+    for pid, (_, info) in table.items():
+        if " "+run+"/cli/node_modules/" in info and ("daemon" in info or [pid]==args):
+            check(info.split(None, 6)[5].split("/")[-1] == "node")
+            live.add(pid)
+    while True:
+        children = {p for p,(parent,_) in table.items() if parent in live}
+        if children <= live: break
+        live.update(children)
+    check(all(pid in live for pid,path in dirs.items() if (path+"/").startswith(run+"/")))
+    if mode == "record": check(len(args)==1 and args[0] in live)
+    if mode in ("record","stop"):
+        records.write_text("".join(p+" "+table[p][1]+"\n" for p in live))
+    return live
+live = scan()
+if mode == "empty": check(not live)
+if mode == "stop":
+    for pid in live:
+        if pid in scan(): os.kill(int(pid), 15)
+    for _ in range(30):
+        if not scan(): break
+        time.sleep(.2)
+    else: sys.exit("Still running")
+PYTHON
+}
 DOCKER=$(docker context inspect -f '{{.Endpoints.docker.Host}}')
 iso() { env -i PATH="$PATH" HOME="${RUN:?}/home" TMPDIR="${TMPDIR:-/tmp}" "$@" < /dev/null; }
 dk() { iso DOCKER_HOST="$DOCKER" DOCKER_CONFIG="$RUN/docker" docker "$@"; }
@@ -23,9 +87,6 @@ tool() { box --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$COPY:/app" -v "$R
 files() { comm -23 <(git --no-optional-locks -C "$REPO" ls-files -co --exclude-standard | sort -u) <(git --no-optional-locks -C "$REPO" ls-files -d | sort -u) | grep -vE '(^|/)\.env'; }
 sums() { files | (cd "$REPO" && tr '\n' '\0' | xargs -0 shasum 2> /dev/null); }
 web() { iso curl -s --cacert "$RUN/cert.pem" "$@"; }
-tree() { local p; for p in $(pgrep -P "$1"); do echo "$p"; tree "$p"; done; }
-track() { ps -ww -o pid=,lstart=,command= -p "$( (echo "$1"; tree "$1") | paste -sd, -)" >> "$RUN/procs"; }
-alive() { ps -ww -o pid=,lstart=,command= -p "$(awk '{print $1}' "$RUN/procs" | paste -sd, -)" 2> /dev/null | grep -Fxf "$RUN/procs" | awk '{print $1}'; }
 sealed() { [ "$(dk exec "$NET" sh -c 'ip route | grep -E "default|/"; ip -6 route | grep default; echo end')" = end ]; }
 start() {
   NET=$(box -d --cap-add NET_ADMIN -p 127.0.0.1::4543 composer:2 sh -c 'set -- $(ip route); ip route add "$3" dev eth0 && ip route del default && ip route del $(ip route | grep -o "^[0-9.]*/[0-9]*") && touch /sealed; ip -6 route del default; exec sleep infinity') || return 1
@@ -38,7 +99,9 @@ start() {
   web -o /dev/null -w '%{http_code}\n' --retry 40 --retry-delay 1 --retry-all-errors "$URL/"
 }
 launch() {
-  [ -n "$RUN" ] && mkdir -p "$EVIDENCE" "$RUN/home" "$RUN/docker" "$RUN/bin" "$COPY" && : > "$RUN/procs" || return 1
+  prepare || return 1
+  REPO=$PWD APP= NET= URL= SUMS= CHECKED=; COPY=$RUN/app
+  [ -n "$DOCKER" ] && mkdir -p "$EVIDENCE" "$RUN/home" "$RUN/docker" "$RUN/bin" "$COPY" || return 1
   SUMS=$(sums); files | tar -C "$REPO" -cf - -T - | tar -xf - -C "$COPY" || return 1
   echo 'auto_prepend_file=/app/tests/verify/smtp-socket.php' > "$RUN/smtp.ini"
   echo '{"browser":{"launchOptions":{"args":["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]},"contextOptions":{"ignoreHTTPSErrors":true}}}' > "$RUN/pw.json"
@@ -47,7 +110,7 @@ launch() {
     iso npm install --silent --prefix "$RUN/cli" @playwright/cli@0.1.27; } > "$EVIDENCE/build.log" 2>&1 || return 1
   start 2>> "$EVIDENCE/build.log"
 }
-launch; echo "launch $?"
+launch && echo "launch 0" || { echo "launch failed"; false; }
 ```
 
 `401` (the signed-out page) and `launch 0` mean something answers; Doctor proves that it is this app. If not, read `build.log` in `$EVIDENCE`, clean up and stop. Clean up before you launch again.
@@ -56,17 +119,17 @@ launch; echo "launch $?"
 
 ```sh
 browser() { (cd "$EVIDENCE" && iso "$RUN/cli/node_modules/.bin/playwright-cli" -s="${RUN##*/}" "$@"); }
-gate() { [ -n "$RUN" ] && [ "$CHECKED" = "$RUN" ] || { echo "STOP: Doctor has not passed" >&2; return 1; }; }
+gate() { valid_run && [ "$CHECKED" = "$RUN" ] || { echo "STOP: Doctor has not passed" >&2; return 1; }; }
 is() { dk inspect -f '{{.State.Running}} {{index .Config.Labels "verify"}} {{.HostConfig.NetworkMode}}' "$1"; }
 checks() {
-  [ "$(is "$NET")" = "true $RUN bridge" ] && [ "$(is "$APP")" = "true $RUN container:$NET" ] && echo "containers are ours" &&
+  net=$(is "$NET") && app_state=$(is "$APP") && [ "$net" = "true $RUN bridge" ] && [ "$app_state" = "true $RUN container:$NET" ] && echo "containers are ours" &&
     [ "$(dk port "$NET")" = "4543/tcp -> 127.0.0.1:${URL##*:}" ] && web "$URL/" | grep -q 'Sign in with Sidequest' && echo "page is ours, on loopback only" &&
     [ -n "$SUMS" ] && [ "$SUMS" = "$(sums)" ] && echo "$SUMS" | (cd "$COPY" && shasum -c --status) && echo "code is current" &&
     sealed && [ "$(dk exec "$APP" php -r 'echo @stream_socket_client("tcp://1.1.1.1:443", $c, $e, 3) ? "open" : "blocked";')" = blocked ] && echo "no outside address can be reached" &&
     dk exec "$APP" php-cgi -i | grep -q 'auto_prepend_file.*/app/tests/verify/smtp-socket.php' && [ "$(dk exec "$APP" php -r 'echo trim(fgets(fsockopen("127.0.0.1", 4525)));')" = "220 stub" ] && echo "mail goes to the stand-in" &&
-    browser open --config="$RUN/pw.json" "$URL/" > "$RUN/open.txt" && track "$(sed -n 's/.*opened with pid \([0-9]*\).*/\1/p' "$RUN/open.txt")" && [ "$(browser --raw eval '() => location.origin + " " + document.title')" = "\"$URL Sign in · Email to SMS\"" ] && echo "browser shows it"
+    browser open --config="$RUN/pw.json" "$URL/" > "$RUN/open.txt" && processes record "$(sed -n 's/.*opened with pid \([0-9]*\).*/\1/p' "$RUN/open.txt")" && [ "$(browser --raw eval '() => location.origin + " " + document.title')" = "\"$URL Sign in · Email to SMS\"" ] && echo "browser shows it"
 }
-doctor() { CHECKED=; checks > "${EVIDENCE:?run Launch first}/doctor.txt" 2>&1 && CHECKED=$RUN; cat "$EVIDENCE/doctor.txt"; gate; }
+doctor() { CHECKED=; valid_run || return 1; checks > "${EVIDENCE:?run Launch first}/doctor.txt" 2>&1 && CHECKED=$RUN; cat "$EVIDENCE/doctor.txt"; gate; }
 doctor
 ```
 
@@ -82,17 +145,31 @@ Everything goes in `$EVIDENCE`, outside the repository. Open every screenshot. P
 
 ## Clean up
 
+Use the Launch shell. If inspection fails, keep the run and evidence. Restore access and retry.
+
 ```sh
-ours() { dk ps -aq --filter "label=verify=$RUN"; }
+inventory() {
+  local rows id owner
+  rows=$(dk ps -a --no-trunc --filter "label=verify=$RUN" --format 'table {{.ID}}') || return 1
+  [ "${rows%%$'\n'*}" = 'CONTAINER ID' ] || return 1
+  IDS=()
+  while IFS= read -r id; do
+    [ "$id" != 'CONTAINER ID' ] || continue
+    [[ "$id" =~ ^[0-9a-f]{64}$ ]] && owner=$(dk inspect -f '{{index .Config.Labels "verify"}}' "$id") && [ "$owner" = "$RUN" ] || return 1
+    IDS+=("$id")
+  done <<< "$rows"
+}
 clean() {
-  local p id left; CHECKED=; [ -n "$RUN" ] && [ -f "$RUN/procs" ] || { echo "nothing was launched"; return 1; }
-  [ -z "$APP" ] || dk logs "$APP" > "$EVIDENCE/app.log" 2>&1
-  for p in $(alive); do track "$p"; done; browser close
-  alive | xargs kill 2> /dev/null; for p in 1 2 3 4 5 6 7 8 9 10; do [ -z "$(alive)" ] && break; sleep 0.5; done; alive | xargs kill -9 2> /dev/null; sleep 0.2
-  for id in $(ours); do dk rm -f "$id"; done
-  left=$(ours) && [ -z "$left$(alive)" ] || { echo "STILL RUNNING: $left $(alive)"; return 1; }
-  echo "all processes and containers stopped"; rm -rf "$RUN"; RUN= APP= NET=
-  ls "$EVIDENCE"; echo "evidence: $EVIDENCE"; git --no-optional-locks -C "$REPO" status --short
+  local id; CHECKED=
+  [ -n "$DOCKER" ] && valid_run && processes check && inventory || return 1
+  for id in "$APP" "$NET"; do [ -z "$id" ] || case " ${IDS[*]} " in *" $id "*) :;; *) return 1;; esac; done
+  [ -z "$APP" ] || dk logs "$APP" > "$EVIDENCE/app.log" 2>&1 || return 1
+  processes stop || return 1
+  for id in "${IDS[@]}"; do dk rm -f -v "$id" || return 1; done
+  inventory && [ "${#IDS[@]}" = 0 ] && processes empty && valid_run && rm -rf "${RUN:?}" || return 1
+  RUN=
+  echo "all processes and containers stopped"; git --no-optional-locks -C "$REPO" status --short || return 1
+  ls -d "$EVIDENCE"
 }
 clean
 ```
