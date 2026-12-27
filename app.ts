@@ -11,6 +11,8 @@ const providerId = "sidequest";
 function page(status: number, heading: string, content: string) {
   const html = `<!doctype html><html lang="en"><head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+    <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
     <title>${heading} · Email to SMS</title>
     <link rel="stylesheet" href="/css/bootstrap.min.css"><link rel="stylesheet" href="/css/reminder.css">
     </head><body><header class="app-header">

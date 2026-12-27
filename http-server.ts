@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 const assets = new Map([
   ["/css/bootstrap.min.css", "text/css"],
   ["/css/reminder.css", "text/css"],
+  ["/assets/apple-touch-icon.png", "image/png"],
   ["/assets/icon.svg", "image/svg+xml"],
 ]);
 

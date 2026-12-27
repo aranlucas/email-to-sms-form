@@ -79,6 +79,13 @@ test("serves known assets and forwards unknown asset paths", async (t) => {
   assert.equal(asset.status, 200);
   assert.equal(asset.headers.get("content-type"), "image/svg+xml");
   assert.match(await asset.text(), /<svg/);
+  const touchIcon = await fetch(base + "/assets/apple-touch-icon.png");
+  assert.equal(touchIcon.status, 200);
+  assert.equal(touchIcon.headers.get("content-type"), "image/png");
+  const image = Buffer.from(await touchIcon.arrayBuffer());
+  assert.equal(image.subarray(1, 4).toString(), "PNG");
+  assert.equal(image.readUInt32BE(16), 180);
+  assert.equal(image.readUInt32BE(20), 180);
   assert.deepEqual(paths, []);
   const missing = await fetch(base + "/assets/missing.svg");
   assert.equal(missing.status, 404);
