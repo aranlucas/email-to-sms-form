@@ -1,6 +1,8 @@
-# email-to-sms-form
+# Email to SMS
 
-A PHP form that sends messages immediately through email-to-SMS gateways; it does not schedule reminders.
+Send a text from a PHP form through a configured email-to-SMS gateway. Submitting the form sends the message immediately. There is no scheduling or reminder queue.
+
+![A paper envelope opens into a mint-green message bubble.](docs/images/cover.jpg)
 
 ## Setup
 
@@ -21,7 +23,7 @@ Portless may ask for `sudo` on its first run. Optionally install [hk](https://hk
 Set these in the Node process; the app does not read `.env` files. `composer dev` (`npm run dev`) runs under [Varlock](https://varlock.dev), which checks [.env.schema](.env.schema) and loads the values from the `/email-to-sms-form` folder (`dev` environment) of our self-hosted Infisical, using the `infisical-personal-dev` Keychain login. Values already in the environment win. Without an Infisical login, set `NO_INFISICAL=true` and supply the values yourself.
 
 - `BETTER_AUTH_URL`: `https://email-to-sms-form.localhost` locally (no trailing slash)
-- `BETTER_AUTH_CLIENT_ID`, `BETTER_AUTH_CLIENT_SECRET`: a confidential web client from [shared Auth](https://auth.aranlucas.workers.dev/account/operator) with only `authorization_code`, PKCE, `client_secret_basic`, scopes `openid profile email` and the redirect URI `<BETTER_AUTH_URL>/api/auth/callback/sidequest`
+- `BETTER_AUTH_CLIENT_ID`, `BETTER_AUTH_CLIENT_SECRET`: a confidential web client from [shared Auth](https://auth.lucasarango.space/account/operator) with only `authorization_code`, PKCE, `client_secret_basic`, scopes `openid profile email` and the redirect URI `<BETTER_AUTH_URL>/api/auth/callback/sidequest`
 - `BETTER_AUTH_SECRET`: a unique random secret (`openssl rand -hex 32`)
 - `REMINDER_SENDER_SUBS`: comma-separated shared user IDs allowed to send. An empty list prevents startup. Restart after edits.
 - `REMINDER_SMTP_USERNAME`, `REMINDER_SMTP_PASSWORD`, `REMINDER_FROM_ADDRESS`: Gmail SMTP account and verified sender; required only for sending

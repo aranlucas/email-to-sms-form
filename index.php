@@ -18,6 +18,8 @@ header('Cache-Control: no-store');
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Write and send a text message through your configured messaging gateway.">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <title>Send a text message · Email to SMS</title>
   <link href="css/bootstrap.min.css" rel="stylesheet">
   <link href="css/reminder.css" rel="stylesheet">

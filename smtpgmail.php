@@ -39,6 +39,8 @@ header('Cache-Control: no-store');
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <title><?= $heading ?> · Email to SMS</title>
   <link href="css/bootstrap.min.css" rel="stylesheet">
   <link href="css/reminder.css" rel="stylesheet">
