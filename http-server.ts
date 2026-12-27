@@ -8,6 +8,9 @@ const assets = new Map([
   ["/assets/icon.svg", "image/svg+xml"],
 ]);
 
+const BODY_LIMIT = 65536;
+const DRAIN_LIMIT = 10 * 1024 * 1024;
+
 export function createHttpServer(app: (req: Request) => Promise<Response>) {
   return createServer(async (req, res) => {
     try {
@@ -25,14 +28,20 @@ export function createHttpServer(app: (req: Request) => Promise<Response>) {
       let size = 0;
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > 65536) {
-          res.writeHead(413).end();
+        // Discard an oversized upload instead of answering mid-stream: closing the socket
+        // with unread data would reset the connection and hide the 413 from the client.
+        if (size > DRAIN_LIMIT) {
+          res.writeHead(413, { Connection: "close" }).end();
           return;
         }
-        chunks.push(chunk);
+        if (size <= BODY_LIMIT) chunks.push(chunk);
+      }
+      if (size > BODY_LIMIT) {
+        res.writeHead(413).end();
+        return;
       }
       const response = await app(
-        new Request(process.env.BETTER_AUTH_URL + path, {
+        new Request(process.env.BETTER_AUTH_URL?.trim() + path, {
           method: req.method,
           headers,
           body: size ? Buffer.concat(chunks) : undefined,

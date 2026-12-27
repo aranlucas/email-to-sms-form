@@ -109,3 +109,29 @@ test("handler failure returns 500 and logs only the error class", async (t) => {
   assert.equal(await response.text(), "Request failed");
   assert.deepEqual(logs, [["Request failed:", "FixtureFailure"]]);
 });
+
+test("answers 413 to every oversized upload instead of resetting the connection", async (t) => {
+  const base = await startServer(t, async () => new Response(null, { status: 204 }));
+  const body = Buffer.alloc(1_000_000, 1);
+  const statuses = await Promise.all(
+    Array.from({ length: 20 }, () =>
+      fetch(base + "/submit", { method: "POST", body }).then(
+        (response) => response.status,
+        () => "connection error",
+      ),
+    ),
+  );
+  assert.deepEqual(statuses, Array(20).fill(413));
+});
+
+test("trims the configured base URL like the startup check", async (t) => {
+  const configured = process.env.BETTER_AUTH_URL;
+  process.env.BETTER_AUTH_URL = "https://form.test ";
+  t.after(() => {
+    process.env.BETTER_AUTH_URL = configured;
+  });
+  const base = await startServer(t, async (req) => new Response(new URL(req.url).origin));
+  const response = await fetch(base + "/login");
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "https://form.test");
+});

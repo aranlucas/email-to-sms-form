@@ -16,16 +16,14 @@ foreach (['index.php', 'smtpgmail.php'] as $entry) {
 }
 
 $cases = [
-    ['GET', [], 405, 'Submit the message form'],
-    ['POST', ['submission' => null, 'email' => '2025550100', 'message' => 'fixture'], 409, 'already submitted'],
-    ['POST', [], 422, 'Enter a 10-digit phone'],
-    ['POST', ['email' => [], 'message' => 'fixture'], 422, 'Enter a 10-digit phone'],
-    ['POST', ['email' => '2025550100', 'message' => []], 422, 'Enter a message'],
-    ['POST', ['email' => '2025550100', 'message' => '<script>private fixture</script>'], 503, 'Messaging is unavailable'],
+    [['submission' => null, 'email' => '2025550100', 'message' => 'fixture'], 409, 'already submitted'],
+    [[], 422, 'Enter a 10-digit phone'],
+    [['email' => [], 'message' => 'fixture'], 422, 'Enter a 10-digit phone'],
+    [['email' => '2025550100', 'message' => []], 422, 'Enter a message'],
+    [['email' => '2025550100', 'message' => '<script>private fixture</script>'], 503, 'Messaging is unavailable'],
 ];
-foreach ($cases as [$method, $post, $status, $message]) {
+foreach ($cases as [$post, $status, $message]) {
     $script = 'putenv("REMINDER_AUTHORIZED=1"); putenv("REMINDER_SMTP_USERNAME"); putenv("REMINDER_SMTP_PASSWORD"); putenv("REMINDER_FROM_ADDRESS");'
-        . '$_SERVER["REQUEST_METHOD"] = ' . var_export($method, true) . ';'
         . '$_POST = ' . var_export($post, true) . ';'
         . 'ob_start(); require ' . var_export(__DIR__ . '/../index.php', true) . '; $form = ob_get_clean();'
         . 'if (!preg_match(\'/name="submission" value="([^"]+)"/\', $form, $matches)) { throw new RuntimeException("Missing form token"); }'

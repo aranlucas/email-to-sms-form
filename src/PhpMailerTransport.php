@@ -3,18 +3,17 @@
 declare(strict_types=1);
 
 use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\SMTP;
 
 require_once __DIR__ . '/ReminderDelivery.php';
 
 final class PhpMailerTransport implements ReminderTransport
 {
-    public function __construct(private PHPMailer $mailer)
+    private function __construct(private readonly PHPMailer $mailer)
     {
-        // Sign in once and reuse the connection for every gateway.
-        $this->mailer->SMTPKeepAlive = true;
     }
 
-    public static function fromEnvironment(): self
+    public static function fromEnvironment(?SMTP $smtp = null): self
     {
         $username = getenv('REMINDER_SMTP_USERNAME');
         $password = getenv('REMINDER_SMTP_PASSWORD');
@@ -29,6 +28,9 @@ final class PhpMailerTransport implements ReminderTransport
         require_once $autoload;
         $mail = new PHPMailer(true);
         $mail->isSMTP();
+        $mail->setSMTPInstance($smtp ?? new SMTP());
+        $mail->SMTPKeepAlive = true;
+        $mail->CharSet = PHPMailer::CHARSET_UTF8;
         $mail->SMTPAuth = true;
         $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
         $mail->Host = 'smtp.gmail.com';
@@ -43,21 +45,11 @@ final class PhpMailerTransport implements ReminderTransport
     public function send(string $recipient, string $message): bool
     {
         $this->mailer->clearAllRecipients();
-        $this->mailer->clearAttachments();
-        try {
-            $this->mailer->SMTPDebug = 0;
-            $this->mailer->isHTML(false);
-            $this->mailer->CharSet = PHPMailer::CHARSET_UTF8;
-            $this->mailer->Body = $message;
-            // PHP's empty() treats the non-empty text "0" as empty.
-            $this->mailer->AllowEmpty = $message === '0';
-            $this->mailer->AltBody = '';
-            if (!$this->mailer->addAddress($recipient)) {
-                return false;
-            }
-            return $this->mailer->send();
-        } finally {
-            $this->mailer->clearAllRecipients();
-        }
+        $this->mailer->addAddress($recipient);
+        $this->mailer->Body = $message;
+        // PHPMailer treats the non-empty text "0" as empty.
+        $this->mailer->AllowEmpty = $message === '0';
+
+        return $this->mailer->send();
     }
 }

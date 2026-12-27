@@ -13,9 +13,11 @@ test(
     const form = await runPhp(new Request("https://form.test/"));
     assert.equal(form.status, 200);
     const cookie = form.headers.get("set-cookie")?.split(";")[0];
-    const submission = (await form.text()).match(
-      /name="submission" value="([^"]+)"/,
-    )?.[1];
+    const html = await form.text();
+    assert.match(html, /href="css\/bootstrap\.min\.css"/);
+    assert.match(html, /href="css\/reminder\.css"/);
+    assert.match(html, /href="#message-form"/);
+    const submission = html.match(/name="submission" value="([^"]+)"/)?.[1];
     assert.ok(cookie && submission);
     for (const status of [422, 409]) {
       const response = await runPhp(
@@ -26,6 +28,9 @@ test(
         }),
       );
       assert.equal(response.status, status);
+      const result = await response.text();
+      assert.match(result, /href="css\/reminder\.css"/);
+      assert.doesNotMatch(result, /href="#message-form"/);
     }
   },
 );

@@ -11,24 +11,9 @@ require_once __DIR__ . '/src/ReminderForm.php';
 
 $submission = ReminderForm::issueToken();
 header('Cache-Control: no-store');
+require_once __DIR__ . '/src/PageHeader.php';
+pageHeader('Send a text message', form: true);
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Write and send a text message through your configured messaging gateway.">
-  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <title>Send a text message · Email to SMS</title>
-  <link href="css/bootstrap.min.css" rel="stylesheet">
-  <link href="css/reminder.css" rel="stylesheet">
-</head>
-<body>
-  <a class="skip-link" href="#message-form">Skip to message</a>
-  <header class="app-header">
-    <div class="page-width"><a class="app-name" href="./"><img src="assets/icon.svg" alt="" width="32" height="32">Email to SMS</a></div>
-  </header>
   <main class="page-width">
     <div class="message-layout">
       <section class="introduction" aria-labelledby="page-title">
