@@ -20,10 +20,8 @@ final class ReminderDelivery
     ];
 
     /**
-     * Outcomes are for internal use; only the constant public message belongs in HTML.
-     *
      * @param callable(): ReminderTransport $makeTransport
-     * @return array{status: string, http_status: int, message: string, outcomes: array<string, bool>}
+     * @return array{status: string, http_status: int, message: string}
      */
     public static function send(mixed $phone, mixed $message, callable $makeTransport): array
     {
@@ -44,35 +42,34 @@ final class ReminderDelivery
 
         try {
             $transport = $makeTransport();
-            if (!$transport instanceof ReminderTransport) {
-                throw new RuntimeException('Invalid reminder transport.');
-            }
-        } catch (Throwable $error) {
+        } catch (Throwable) {
             return self::report('unavailable', 503, 'Messaging is unavailable. Check the server mail configuration.');
         }
 
-        $outcomes = [];
+        $accepted = 0;
         foreach (self::GATEWAYS as $gateway) {
-            $recipient = $number . '@' . $gateway;
             try {
-                $outcomes[$recipient] = $transport->send($recipient, $message);
-            } catch (Throwable $error) {
-                $outcomes[$recipient] = false;
+                $confirmed = $transport->send($number . '@' . $gateway, $message);
+            } catch (Throwable) {
+                // A lost acknowledgement is unconfirmed. Still try the other gateways.
+                continue;
+            }
+            if ($confirmed) {
+                ++$accepted;
             }
         }
 
-        $accepted = count(array_filter($outcomes));
-        if ($accepted === count($outcomes)) {
-            return self::report('accepted', 200, 'All configured gateways accepted the message. Phone delivery is not confirmed.', $outcomes);
+        if ($accepted === count(self::GATEWAYS)) {
+            return self::report('accepted', 200, 'All configured gateways accepted the message. Phone delivery is not confirmed.');
         }
         if ($accepted > 0) {
-            return self::report('partial', 502, 'Some gateways accepted the message, but others failed. Phone delivery is not confirmed. Retrying may send duplicate messages.', $outcomes);
+            return self::report('partial', 502, 'Some gateways accepted the message, but others failed. Phone delivery is not confirmed. Retrying may send duplicate messages.');
         }
-        return self::report('failed', 502, 'No gateway confirmed acceptance of the message. Phone delivery is not confirmed. Retrying may send duplicate messages.', $outcomes);
+        return self::report('failed', 502, 'No gateway confirmed acceptance of the message. Phone delivery is not confirmed. Retrying may send duplicate messages.');
     }
 
-    private static function report(string $status, int $httpStatus, string $message, array $outcomes = []): array
+    private static function report(string $status, int $httpStatus, string $message): array
     {
-        return ['status' => $status, 'http_status' => $httpStatus, 'message' => $message, 'outcomes' => $outcomes];
+        return ['status' => $status, 'http_status' => $httpStatus, 'message' => $message];
     }
 }

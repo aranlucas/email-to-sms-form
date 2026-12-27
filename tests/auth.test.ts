@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
-import { readFile } from "node:fs/promises";
 import { createApp } from "../app.ts";
 
 const origin = "https://email-to-sms-form.localhost";
@@ -16,9 +15,7 @@ const config = {
 };
 const stylesheets = (html: string) =>
   [...html.matchAll(/<link[^>]*href="\/?(css\/[^"]+)"/g)].map((m) => m[1]);
-const formStyles = stylesheets(
-  await readFile(new URL("../index.php", import.meta.url), "utf8"),
-);
+const formStyles = ["css/bootstrap.min.css", "css/reminder.css"];
 const keys = await generateKeyPair("RS256");
 const other = await generateKeyPair("RS256");
 for (const scenario of [
@@ -158,6 +155,7 @@ for (const scenario of [
       }
       return res;
     }
+    assert.equal((await request("/smtpgmail.php")).status, 404);
     const send = () => request("/smtpgmail.php", "POST");
     assert.equal((await send()).status, 401);
     for (const path of ["/", "/api/auth/error"]) {

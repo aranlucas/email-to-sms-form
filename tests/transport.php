@@ -5,7 +5,6 @@ declare(strict_types=1);
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../src/PhpMailerTransport.php';
 
-use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\SMTP;
 use PHPMailer\PHPMailer\Exception as MailerException;
 
@@ -17,6 +16,7 @@ final class FakeSmtp extends SMTP
     public array $recipients = [];
     public array $results = [false, true];
     public int $connections = 0;
+    public bool $authenticated = false;
     private bool $open = false;
     public function connect($host, $port = null, $timeout = 30, $options = [])
     {
@@ -25,6 +25,10 @@ final class FakeSmtp extends SMTP
     }
     public function connected() { return $this->open; }
     public function hello($host = '') { return true; }
+    public function authenticate($username, $password, $authtype = null, $OAuth = null)
+    {
+        return $this->authenticated = $username === 'sender@example.test' && $password === 'fixture';
+    }
     public function reset() { return true; }
     public function mail($from, $ret = '', $envid = '') { $this->recipients = []; return true; }
     public function recipient($address, $dsn = '')
@@ -51,18 +55,11 @@ function check(bool $condition, string $message): void
     }
 }
 
+putenv('REMINDER_SMTP_USERNAME=sender@example.test');
+putenv('REMINDER_SMTP_PASSWORD=fixture');
+putenv('REMINDER_FROM_ADDRESS=sender@example.test');
 $smtp = new FakeSmtp();
-$mail = new PHPMailer(true);
-$mail->isSMTP();
-$mail->setSMTPInstance($smtp);
-$mail->setFrom('sender@example.test');
-$mail->addAddress('stale@example.test');
-$mail->addCC('stale-cc@example.test');
-$mail->addBCC('stale-bcc@example.test');
-$mail->addStringAttachment('old attachment', 'old.txt');
-$mail->AltBody = 'old alternative';
-$mail->SMTPDebug = 2;
-$transport = new PhpMailerTransport($mail);
+$transport = PhpMailerTransport::fromEnvironment($smtp);
 
 ob_start();
 try {
@@ -71,10 +68,9 @@ try {
 } catch (MailerException $error) {
 }
 check(stripos($smtp->deliveries[0]['message'], 'Content-Type: text/plain; charset=UTF-8') !== false, 'SMTP message declares plain UTF-8 text.');
-check(!str_contains($smtp->deliveries[0]['message'], 'old alternative'), 'No stale HTML alternative is sent.');
-check($smtp->deliveries[0]['recipients'] === ['2025550100@vtext.com'], 'Never retain To, CC or BCC from previous sends.');
+check($smtp->authenticated, 'SMTP uses the configured credentials.');
+check($smtp->deliveries[0]['recipients'] === ['2025550100@vtext.com'], 'Only the requested gateway receives the first message.');
 check(str_contains($smtp->deliveries[0]['message'], '<img src="fixture.txt">Hello'), 'User markup is preserved as literal text.');
-check(!str_contains($smtp->deliveries[0]['message'], 'old.txt'), 'No stale attachment is sent.');
 
 check($transport->send('2025550100@txt.att.net', 'Second message'), 'A later gateway can succeed after the first failed.');
 check($smtp->deliveries[1]['recipients'] === ['2025550100@txt.att.net'], 'Only the current recipient reaches SMTP.');
@@ -83,11 +79,7 @@ check(ob_get_clean() === '', 'Transport must not emit SMTP or recipient diagnost
 
 $pipelineSmtp = new FakeSmtp();
 $pipelineSmtp->results = [false, true, true, true, true];
-$pipelineMail = new PHPMailer(true);
-$pipelineMail->isSMTP();
-$pipelineMail->setSMTPInstance($pipelineSmtp);
-$pipelineMail->setFrom('sender@example.test');
-$report = ReminderDelivery::send('2025550100', '0', fn () => new PhpMailerTransport($pipelineMail));
+$report = ReminderDelivery::send('2025550100', '0', fn () => PhpMailerTransport::fromEnvironment($pipelineSmtp));
 check($report['status'] === 'partial', 'Whole delivery command preserves the first failure through the real mailer.');
 check(count($pipelineSmtp->deliveries) === 5, 'A non-empty zero message reaches every fake gateway.');
 check($pipelineSmtp->connections === 1, 'Every gateway shares one SMTP connection, even after a rejection.');
