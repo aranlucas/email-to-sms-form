@@ -19,7 +19,7 @@ Preconditions: the helpers from [README.md](README.md), then a sender signed in:
 enter sender; count
 ```
 
-1. Send to a number that is too short, then to a foreign one, then to two numbers. Expect `Check your message` and `Enter a 10-digit phone number` three times, and the count unchanged.
+1. Send to a number that is too short, then to a foreign one, then to two numbers. Expect the form to stay open with both fields intact, the phone field invalid, and the count unchanged.
 
    ```sh
    send 555-0100 "too short"; send "+44 2025550100" "wrong country"; send "2025550100,3035550100" "two people"; count
@@ -45,4 +45,4 @@ enter sender; count
 
 ## Gotchas
 
-- A rejected form is used up. Go back to the form for a new one; `send` does this.
+- Browser validation keeps the token available. A server-rejected form is used up. Go back to the form for a new one; `send` does this.

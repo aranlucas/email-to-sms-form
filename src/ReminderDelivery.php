@@ -10,6 +10,9 @@ interface ReminderTransport
 
 final class ReminderDelivery
 {
+    // Shared with HTML pattern. Escape hyphens for the browser's Unicode sets mode.
+    public const PHONE_PATTERN = '(?:\+?1[ .\-]?)?(?:\([0-9]{3}\)|[0-9]{3})[ .\-]?[0-9]{3}[ .\-]?[0-9]{4}';
+
     // Preserve the application's existing gateway list; availability is provider-dependent.
     private const GATEWAYS = [
         'messaging.sprintpcs.com',
@@ -26,7 +29,7 @@ final class ReminderDelivery
     public static function send(mixed $phone, mixed $message, callable $makeTransport): array
     {
         if (!is_string($phone) || !preg_match(
-            '/\A(?:\+?1[ .-]?)?(?:\([0-9]{3}\)|[0-9]{3})[ .-]?[0-9]{3}[ .-]?[0-9]{4}\z/',
+            '/\A' . self::PHONE_PATTERN . '\z/',
             trim($phone)
         )) {
             return self::report('invalid', 422, 'Enter a 10-digit phone number, optionally with the +1 country code.');
