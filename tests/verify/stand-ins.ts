@@ -10,7 +10,7 @@ import net from "node:net";
 import { SignJWT, exportJWK, generateKeyPair } from "jose";
 
 const origin = process.env.BETTER_AUTH_URL!;
-const issuer = "https://auth.aranlucas.workers.dev/api/auth";
+const issuer = "https://auth.lucasarango.space/api/auth";
 const keys = await generateKeyPair("RS256");
 const subject = () => readFileSync("sub", "utf8").trim();
 let nonce = "";

@@ -5,7 +5,7 @@ import { generateKeyPair, exportJWK, SignJWT } from "jose";
 import { createApp } from "../app.ts";
 
 const origin = "https://email-to-sms-form.localhost";
-const issuer = "https://auth.aranlucas.workers.dev/api/auth";
+const issuer = "https://auth.lucasarango.space/api/auth";
 const config = {
   BETTER_AUTH_URL: origin,
   BETTER_AUTH_SECRET: crypto.randomUUID(),

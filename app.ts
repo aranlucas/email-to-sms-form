@@ -4,7 +4,7 @@ import { getMigrations } from "better-auth/db/migration";
 import { decodeJwt } from "jose";
 import type { DatabaseSync } from "node:sqlite";
 
-const issuer = "https://auth.aranlucas.workers.dev/api/auth";
+const issuer = "https://auth.lucasarango.space/api/auth";
 const providerId = "sidequest";
 
 // Signed-out visitors never reach the PHP pages, so these three need the same frame.
