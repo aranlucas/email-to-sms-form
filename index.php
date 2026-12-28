@@ -25,7 +25,9 @@ pageHeader('Send a text message', form: true);
         <input type="hidden" name="submission" value="<?= $submission ?>">
         <div class="field">
           <label for="recipient">Phone number <span class="required-label">(required)</span></label>
-          <input id="recipient" class="form-control" type="tel" inputmode="tel" autocomplete="tel" name="email" required aria-describedby="recipient-help">
+          <input id="recipient" class="form-control" type="tel" inputmode="tel" autocomplete="tel" name="email" required aria-describedby="recipient-help"
+                 pattern="[ \t\x0B]*<?= htmlspecialchars(ReminderDelivery::PHONE_PATTERN, ENT_QUOTES) ?>[ \t\x0B]*"
+                 title="Enter a 10-digit phone number, optionally with +1.">
           <p class="field-help" id="recipient-help">Use a 10-digit North American number, optionally with +1.</p>
         </div>
         <div class="field">

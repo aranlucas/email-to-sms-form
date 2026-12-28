@@ -34,3 +34,28 @@ test(
     }
   },
 );
+
+test("the phone field catches malformed numbers before submission", async () => {
+  const form = await runPhp(new Request("https://form.test/"));
+  const html = await form.text();
+  const pattern = html.match(/<input id="recipient"[^>]* pattern="([^"]+)"/)?.[1];
+  assert.ok(pattern);
+  // HTML pattern matches the full value in Unicode sets mode.
+  const phone = new RegExp(`^(?:${pattern})$`, "v");
+  for (const value of [
+    "2025550100",
+    "1-202-555-0100",
+    " +1 (202) 555-0100 ",
+    "202.555.0100",
+  ]) {
+    assert.ok(phone.test(value), value);
+  }
+  for (const value of [
+    "555-0100",
+    "+44 2025550100",
+    "2025550100,3035550100",
+    "2025550100x1",
+  ]) {
+    assert.ok(!phone.test(value), value);
+  }
+});

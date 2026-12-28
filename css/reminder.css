@@ -24,6 +24,7 @@ label { display: block; margin-bottom: 8px; font-weight: 700; }
 .form-control { height: auto; min-height: 48px; padding: 12px; border-color: var(--line); border-radius: 4px; box-shadow: none; color: var(--ink); font-size: 16px; line-height: 1.5; caret-color: var(--blue); }
 textarea.form-control { min-height: 160px; resize: vertical; }
 .field-help { margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+#recipient:user-invalid + .field-help { color: #982e20; font-weight: 700; }
 .send-button { min-height: 48px; padding: 12px 24px; background: var(--blue); border-color: var(--blue); font-size: 16px; font-weight: 700; }
 .send-button:hover, .send-button:active { background: var(--blue-hover); border-color: var(--blue-hover); }
 .gateway-note { grid-column: 2; grid-row: 2; align-self: start; padding: 16px 20px; background: var(--surface); border-inline-start: 3px solid var(--blue); }
