@@ -5,7 +5,7 @@ description: Verify the email-to-SMS form by running the real Node server, PHP p
 
 # Verify email-to-sms-form
 
-`npm run check` covers the suites. This drives the whole path a sender uses: sign-in, form, PHP, SMTP. No secrets are needed.
+`pnpm run check` covers the suites. This drives the whole path a sender uses: sign-in, form, PHP, SMTP. No secrets are needed.
 
 **No text can be sent.** `tests/verify/` replaces the sign-in provider and PHPMailer's socket to Gmail, and the container has no route to any outside address. It can still open ports that other containers on this machine publish; the app never does. Doctor checks both. A real send texts a person: get the user's explicit go-ahead and number first.
 
@@ -106,7 +106,7 @@ launch() {
   echo 'auto_prepend_file=/app/tests/verify/smtp-socket.php' > "$RUN/smtp.ini"
   echo '{"browser":{"launchOptions":{"args":["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]},"contextOptions":{"ignoreHTTPSErrors":true}}}' > "$RUN/pw.json"
   { dk pull -q php:8.5-cli && tool composer:2 composer install --no-interaction --no-progress --no-scripts --no-plugins &&
-    tool node:24-trixie-slim sh -c 'npm ci --ignore-scripts && cp /usr/local/bin/node /out/node' &&
+    tool node:24-trixie-slim sh -c 'npx --yes pnpm@12.30.1 install --frozen-lockfile --ignore-scripts && cp /usr/local/bin/node /out/node' &&
     iso npm install --silent --prefix "$RUN/cli" @playwright/cli@0.1.27; } > "$EVIDENCE/build.log" 2>&1 || return 1
   start 2>> "$EVIDENCE/build.log"
 }
