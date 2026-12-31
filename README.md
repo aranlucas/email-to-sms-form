@@ -10,17 +10,17 @@ Install Node.js 24.14+, Composer, and a PHP version satisfying [composer.json](c
 
 ```sh
 composer install --no-interaction --no-scripts --no-plugins
-npm ci --ignore-scripts
-npm install -g portless
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run prepare
 composer dev      # varlock + portless: https://email-to-sms-form.localhost/index.php
-npm run check     # offline checks; no credentials
+pnpm run check     # offline checks; no credentials
 ```
 
-Portless may ask for `sudo` on its first run. Optionally install [hk](https://hk.jdx.dev/getting_started.html) 2.15 or newer and run `hk install` for the Git hooks.
+Portless may ask for `sudo` on its first run. Optionally install [hk](https://hk.jdx.dev/getting_started.html) 2.15 or newer to include the existing PHP checks in the Husky hooks.
 
 ## Configuration
 
-Set these in the Node process; the app does not read `.env` files. `composer dev` (`npm run dev`) runs under [Varlock](https://varlock.dev), which checks [.env.schema](.env.schema) and loads the values from the `/email-to-sms-form` folder (`dev` environment) of our self-hosted Infisical, using the `infisical-personal-dev` Keychain login. Values already in the environment win. Without an Infisical login, set `NO_INFISICAL=true` and supply the values yourself.
+Set these in the Node process; the app does not read `.env` files. `composer dev` (`pnpm run dev`) runs under [Varlock](https://varlock.dev), which checks [.env.schema](.env.schema) and loads the values from the `/email-to-sms-form` folder (`dev` environment) of our self-hosted Infisical, using the `infisical-personal-dev` Keychain login. Values already in the environment win. Without an Infisical login, set `NO_INFISICAL=true` and supply the values yourself.
 
 - `BETTER_AUTH_URL`: `https://email-to-sms-form.localhost` locally (no trailing slash)
 - `BETTER_AUTH_CLIENT_ID`, `BETTER_AUTH_CLIENT_SECRET`: a confidential web client from [shared Auth](https://auth.lucasarango.space/account/operator) with only `authorization_code`, PKCE, `client_secret_basic`, scopes `openid profile email` and the redirect URI `<BETTER_AUTH_URL>/api/auth/callback/sidequest`
@@ -36,3 +36,9 @@ Only proxy to Node on loopback port 8000. Never serve the project directory or P
 
 - The app tries every configured carrier gateway without knowing the recipient's carrier. Providers may no longer offer email-to-SMS, and SMTP acceptance does not confirm arrival on a phone.
 - Each form works once. Replaying the POST, even after a timeout, returns HTTP 409 without sending again. Sending from a fresh form can duplicate an earlier delivery.
+
+## Local code checks
+
+Run `pnpm run lint` for repository-wide correctness checks. Husky checks staged
+source files and applies the complete Oxforge preset to new files. Use
+`pnpm run lint:strict` to see outstanding findings across existing files.

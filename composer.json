@@ -25,6 +25,6 @@
             "@lint",
             "@test"
         ],
-        "dev": "npm run dev"
+        "dev": "pnpm run dev"
     }
 }

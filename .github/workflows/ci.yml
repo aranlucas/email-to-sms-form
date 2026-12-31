@@ -60,12 +60,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
-          node-version: 24
+          runtime: node@24
+          require-lockfile: true
+          install: false
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends php-cgi
-      - run: npm ci --ignore-scripts
-      - run: npm run check:node
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run check:node
 
   ci:
     if: ${{ (always()) && github.event.pull_request.draft != true }}
