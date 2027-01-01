@@ -58,7 +58,7 @@ foreach (['1-202-555-0100', '+1 (202) 555-0100', ' (202) 555-0100 ', '202.555.01
     check(str_starts_with($transport->calls[0][0], '2025550100@'), 'Use the normalized phone number in the gateway address.');
 }
 
-foreach ([null, [], 2025550100, '', '202555010', '202555010000', "2025550100\r\nBcc: x@example.test", '+44 2025550100', '2025550100@other.test', '2025550100,3035550100'] as $phone) {
+foreach ([null, [], 2025550100, '', '202555010', '202555010000', '1202555010', '0025550100', '2021550100', "2025550100\r\nBcc: x@example.test", '+44 2025550100', '2025550100@other.test', '2025550100,3035550100'] as $phone) {
     $factoryCalls = 0;
     $report = ReminderDelivery::send($phone, 'Hello', function () use (&$factoryCalls) { ++$factoryCalls; throw new RuntimeException('must not run'); });
     check($report['status'] === 'invalid' && $report['http_status'] === 422, 'Reject malformed phone values.');

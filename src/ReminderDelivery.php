@@ -10,8 +10,10 @@ interface ReminderTransport
 
 final class ReminderDelivery
 {
+    // Area codes and exchanges never start with 0 or 1, so a country code with a digit
+    // missing is not a 10-digit number.
     // Shared with HTML pattern. Escape hyphens for the browser's Unicode sets mode.
-    public const PHONE_PATTERN = '(?:\+?1[ .\-]?)?(?:\([0-9]{3}\)|[0-9]{3})[ .\-]?[0-9]{3}[ .\-]?[0-9]{4}';
+    public const PHONE_PATTERN = '(?:\+?1[ .\-]?)?(?:\([2-9][0-9]{2}\)|[2-9][0-9]{2})[ .\-]?[2-9][0-9]{2}[ .\-]?[0-9]{4}';
 
     // Preserve the application's existing gateway list; availability is provider-dependent.
     private const GATEWAYS = [

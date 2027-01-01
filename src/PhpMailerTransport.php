@@ -26,9 +26,10 @@ final class PhpMailerTransport implements ReminderTransport
         }
 
         require_once $autoload;
+        require_once __DIR__ . '/GatewaySmtp.php';
         $mail = new PHPMailer(true);
         $mail->isSMTP();
-        $mail->setSMTPInstance($smtp ?? new SMTP());
+        $mail->setSMTPInstance($smtp ?? new GatewaySmtp());
         $mail->SMTPKeepAlive = true;
         $mail->CharSet = PHPMailer::CHARSET_UTF8;
         $mail->SMTPAuth = true;

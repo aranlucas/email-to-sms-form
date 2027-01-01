@@ -83,4 +83,32 @@ $report = ReminderDelivery::send('2025550100', '0', fn () => PhpMailerTransport:
 check($report['status'] === 'partial', 'Whole delivery command preserves the first failure through the real mailer.');
 check(count($pipelineSmtp->deliveries) === 5, 'A non-empty zero message reaches every fake gateway.');
 check($pipelineSmtp->connections === 1, 'Every gateway shares one SMTP connection, even after a rejection.');
+
+// A mail server that stops answering after the first message body. Replies are queued
+// up front on a socket pair, so PHPMailer's own SMTP client runs without a network.
+final class StallingSmtp extends GatewaySmtp
+{
+    public array $peers = [];
+    protected function getSMTPConnection($host, $port = null, $timeout = 30, $options = [])
+    {
+        [$client, $peer] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        $login = "220 stub\r\n250-stub\r\n250 AUTH PLAIN\r\n334 \r\n235 ok\r\n";
+        $message = "250 ok\r\n250 ok\r\n354 go\r\n";
+        fwrite($peer, $login . $message . ($this->peers ? "250 ok\r\n250 ok\r\n" : ''));
+        $this->peers[] = $peer;
+        return $client;
+    }
+}
+
+$stalling = new StallingSmtp();
+check($stalling->Timelimit * 2 * 5 < 120, 'Five stalled gateways must finish before the CGI time limit.');
+$stalling->Timelimit = 1;
+$transport = PhpMailerTransport::fromEnvironment($stalling);
+try {
+    $transport->send('2025550100@vtext.com', 'Hello');
+    throw new RuntimeException('Expected an unconfirmed send.');
+} catch (MailerException $error) {
+}
+check($transport->send('2025550100@txt.att.net', 'Hello'), 'A stalled gateway must not stop the next one.');
+check(count($stalling->peers) === 2, 'The next gateway must not read a late reply from the stalled connection.');
 echo "PHPMailer adapter contracts passed: $assertions assertions\n";

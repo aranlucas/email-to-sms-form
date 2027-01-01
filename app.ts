@@ -159,7 +159,10 @@ export async function createApp(
       (path === "/" || path === "/index.php") && req.method === "GET";
     if (!form && !(post && path === "/smtpgmail.php"))
       return new Response(null, { status: 404 });
-    const session = await auth.api.getSession({ headers: req.headers });
+    const { response: session, headers: renewed } = await auth.api.getSession({
+      headers: req.headers,
+      returnHeaders: true,
+    });
     const row = session && account.get(session.user.id, providerId);
     if (
       !session ||
@@ -178,6 +181,10 @@ export async function createApp(
             '<form action="/login" method="post"><button class="btn btn-primary send-button">Sign in with Sidequest</button></form>',
           );
     }
-    return php(req);
+    const response = await php(req);
+    // Better Auth extends a session in use; pass its new cookie expiry to the browser.
+    for (const cookie of renewed.getSetCookie())
+      response.headers.append("set-cookie", cookie);
+    return response;
   };
 }
