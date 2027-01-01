@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import test, { type TestContext } from "node:test";
+import { test, afterEach, vi, type TestContext } from "vitest";
 import { createHttpServer } from "../http-server.ts";
+
+afterEach(() => { vi.restoreAllMocks(); });
 
 process.env.BETTER_AUTH_URL = "https://form.test";
 
@@ -13,7 +15,7 @@ async function startServer(
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);
   });
-  t.after(
+  t.onTestFinished(
     () =>
       new Promise<void>((resolve) => {
         server.close(() => resolve());
@@ -98,7 +100,7 @@ test("handler failure returns 500 and logs only the error class", async (t) => {
     name = "recipient@example.test";
   }
   const logs: unknown[][] = [];
-  t.mock.method(console, "error", (...args: unknown[]) => {
+  vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
     logs.push(args);
   });
   const base = await startServer(t, async () => {
@@ -127,7 +129,7 @@ test("answers 413 to every oversized upload instead of resetting the connection"
 test("trims the configured base URL like the startup check", async (t) => {
   const configured = process.env.BETTER_AUTH_URL;
   process.env.BETTER_AUTH_URL = "https://form.test ";
-  t.after(() => {
+  t.onTestFinished(() => {
     process.env.BETTER_AUTH_URL = configured;
   });
   const base = await startServer(t, async (req) => new Response(new URL(req.url).origin));
