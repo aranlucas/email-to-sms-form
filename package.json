@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node server.ts",
     "dev": "varlock run --inject vars -- portless run --name email-to-sms-form --app-port 8000 pnpm start",
-    "test": "node --test tests/*.test.ts",
+    "test": "vitest run",
     "check": "pnpm run check:node && composer check-platform-reqs --lock && composer validate --strict && composer check",
     "check:node": "pnpm run lint && tsc --noEmit && pnpm test",
     "prepare": "husky",
@@ -29,7 +29,8 @@
     "oxlint-tsgolint": "7.1.2000",
     "portless": "0.19.0",
     "typescript": "^7.1.2",
-    "varlock": "1.26.0"
+    "varlock": "1.26.0",
+    "vitest": "5.1.2"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}": "oxlint --config oxlint.existing.json"

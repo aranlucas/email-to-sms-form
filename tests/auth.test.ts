@@ -1,8 +1,10 @@
-import test from "node:test";
+import { test, afterEach, vi } from "vitest";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
 import { createApp } from "../app.ts";
+
+afterEach(() => { vi.unstubAllGlobals(); });
 
 const origin = "https://email-to-sms-form.localhost";
 const issuer = "https://auth.lucasarango.space/api/auth";
@@ -37,7 +39,7 @@ for (const scenario of [
 ]) {
   test(scenario, async (t) => {
     const db = new DatabaseSync(":memory:");
-    t.after(() => db.close());
+    t.onTestFinished(() => db.close());
     const subject = scenario === "other subject" ? "other" : "sender";
     const allowed = scenario === "allowed" || scenario === "no email";
     let nonce = "",
@@ -46,9 +48,7 @@ for (const scenario of [
       userInfoCalls = 0;
     const alg = scenario === "RS384" ? "RS384" : "RS256";
     const pair = alg === "RS384" ? await generateKeyPair(alg) : keys;
-    t.mock.method(
-      globalThis,
-      "fetch",
+    vi.stubGlobal("fetch",
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const req = new Request(input, init);
         const url = req.url;
@@ -220,7 +220,8 @@ for (const scenario of [
     assert.equal(calls, allowed ? 2 : 0);
     if (allowed) {
       // Using the form extends the session, so the browser's cookie must be extended too.
-      t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 2 * 86400_000 });
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 2 * 86400_000 });
+      t.onTestFinished(() => { vi.useRealTimers(); });
       const used = await request("/");
       assert.equal(used.status, 200);
       assert.equal(await used.text(), "fake");
@@ -228,7 +229,7 @@ for (const scenario of [
         .getSetCookie()
         .find((cookie) => cookie.includes("session_token="));
       assert.match(renewed ?? "", /Max-Age=604800/);
-      t.mock.timers.reset();
+      vi.useRealTimers();
     }
     await request("/logout", "POST");
     assert.equal((await send()).status, 401);
