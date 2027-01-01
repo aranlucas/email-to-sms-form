@@ -218,6 +218,18 @@ for (const scenario of [
       );
     }
     assert.equal(calls, allowed ? 2 : 0);
+    if (allowed) {
+      // Using the form extends the session, so the browser's cookie must be extended too.
+      t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 2 * 86400_000 });
+      const used = await request("/");
+      assert.equal(used.status, 200);
+      assert.equal(await used.text(), "fake");
+      const renewed = used.headers
+        .getSetCookie()
+        .find((cookie) => cookie.includes("session_token="));
+      assert.match(renewed ?? "", /Max-Age=604800/);
+      t.mock.timers.reset();
+    }
     await request("/logout", "POST");
     assert.equal((await send()).status, 401);
   });

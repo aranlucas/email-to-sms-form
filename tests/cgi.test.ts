@@ -55,6 +55,7 @@ test("the phone field catches malformed numbers before submission", async () => 
     "+44 2025550100",
     "2025550100,3035550100",
     "2025550100x1",
+    "1202555010",
   ]) {
     assert.ok(!phone.test(value), value);
   }
